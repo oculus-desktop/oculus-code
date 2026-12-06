@@ -55,6 +55,7 @@ public class Scratch.Services.PluginsManager : GLib.Object {
         engine = Peas.Engine.get_default ();
         engine.enable_loader ("python");
         engine.add_search_path (Constants.PLUGINDIR, null);
+        migrate_plugin_defaults ();
         Scratch.settings.bind ("plugins-enabled", engine, "loaded-plugins", SettingsBindFlags.DEFAULT);
 
         /* Our extension set. We need to keep a reference to this after migrating to libpeas-2 */
@@ -189,6 +190,26 @@ public class Scratch.Services.PluginsManager : GLib.Object {
         });
 
         return content;
+    }
+
+    // Oculus: plugins added to the default list after a user's first run are switched on once, then left to the user
+    private const int PLUGIN_DEFAULTS_VERSION = 1;
+    private const string[] DEFAULTS_ADDED_IN_1 = { "lsp", "tasks" };
+
+    private static void migrate_plugin_defaults () {
+        if (Scratch.settings.get_int ("oculus-plugin-defaults") >= PLUGIN_DEFAULTS_VERSION) {
+            return;
+        }
+
+        string[] enabled = Scratch.settings.get_strv ("plugins-enabled");
+        foreach (var name in DEFAULTS_ADDED_IN_1) {
+            if (!(name in enabled)) {
+                enabled += name;
+            }
+        }
+
+        Scratch.settings.set_strv ("plugins-enabled", enabled);
+        Scratch.settings.set_int ("oculus-plugin-defaults", PLUGIN_DEFAULTS_VERSION);
     }
 
     public uint get_n_plugins () {
