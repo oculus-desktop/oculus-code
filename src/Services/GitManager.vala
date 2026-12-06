@@ -125,6 +125,19 @@ namespace Scratch.Services {
             repo_workdir = null;
             error = null;
 
+            // Oculus: clone with the host's git so SSH keys (agent), credential helpers, LFS and hooks work as in the terminal
+            if (HostExec.available) {
+                string output;
+                var cloned = yield HostExec.run_git_async (null, { "clone", "--", uri, local_folder }, out output);
+                if (cloned) {
+                    repo_workdir = File.new_for_path (local_folder);
+                } else {
+                    error = output;
+                }
+
+                return cloned;
+            }
+
             var fetch_options = new Ggit.FetchOptions ();
             fetch_options.set_download_tags (Ggit.RemoteDownloadTagsType.UNSPECIFIED);
             //TODO Set callbacks for authentification and progress

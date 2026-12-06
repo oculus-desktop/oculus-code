@@ -158,6 +158,11 @@
       <summary>Terminal pane font scale</summary>
       <description>The system terminal font is scaled by this factor in the terminal pane </description>
     </key>
+    <key name="terminal-on-host" type="b">
+      <default>true</default>
+      <summary>Run the terminal pane on the host system</summary>
+      <description>Oculus: start the terminal's shell on the host (through flatpak-spawn) instead of inside the sandbox, so it sees the host's tools, SSH agent and containers. Ignored when the app has no host access.</description>
+    </key>
     <key name="style-scheme" type="s">
       <default>'elementary-light'</default>
       <summary>Preferred Style Scheme</summary>

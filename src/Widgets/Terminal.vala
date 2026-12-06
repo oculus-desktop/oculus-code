@@ -210,12 +210,24 @@ public class Code.Terminal : Gtk.Box {
         show_all ();
     }
 
+    // Oculus: the shell runs on the host (flatpak-spawn --host) when the app may and the setting is on
+    private bool on_host {
+        get {
+            return Scratch.Services.HostExec.available && Scratch.settings.get_boolean ("terminal-on-host");
+        }
+    }
+
     private void spawn_shell (string dir = GLib.Environment.get_current_dir ()) {
         try {
+            string[] shell_argv = { Vte.get_user_shell () };
+            if (on_host) {
+                shell_argv = Scratch.Services.HostExec.host_shell (dir);
+            }
+
             terminal.spawn_sync (
                 Vte.PtyFlags.DEFAULT,
                 dir,
-                { Vte.get_user_shell () },
+                shell_argv,
                 null,
                 SpawnFlags.SEARCH_PATH,
                 null,
@@ -235,6 +247,20 @@ public class Code.Terminal : Gtk.Box {
     }
 
     private string get_shell_location () {
+        if (on_host) {
+            // The child here is flatpak-spawn; the host shell reports its directory (OSC 7) through VTE
+            var uri = terminal.current_directory_uri;
+            if (uri != null) {
+                try {
+                    return Filename.from_uri (uri);
+                } catch (Error e) {
+                    warning ("Could not read the host shell's directory: %s", e.message);
+                }
+            }
+
+            return Scratch.saved_state.get_string ("last-opened-path");
+        }
+
         int pid = (!) (this.child_pid);
         try {
             return GLib.FileUtils.read_link ("/proc/%d/cwd".printf (pid));

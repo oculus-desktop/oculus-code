@@ -34,6 +34,14 @@ public class Scratch.Dialogs.Preferences : Granite.Dialog {
             _("Cutting or copying without an active selection will cut or copy the entire current line")
         ));
 
+        if (Scratch.Services.HostExec.available) {
+            general_box.add (new SettingSwitch (
+                _("Run the terminal on the host system"),
+                "terminal-on-host",
+                _("Applies to new terminals. Uses your host shell, tools, SSH agent and containers")
+            ));
+        }
+
         var indent_width = new Gtk.SpinButton.with_range (1, 24, 1);
         Scratch.settings.bind ("indent-width", indent_width, "value", DEFAULT);
 

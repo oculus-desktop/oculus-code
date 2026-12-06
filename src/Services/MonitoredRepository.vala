@@ -328,13 +328,24 @@ namespace Scratch.Services {
             }
 
             try {
-                git_repo.set_head (new_branch_name);
-                var options = new Ggit.CheckoutOptions () {
-                    //Ensure documents match checked out branch (deal with potential conflicts/losses beforehand)
-                    strategy = Ggit.CheckoutStrategy.FORCE
-                };
+                if (HostExec.available) {
+                    // Oculus: host git, so hooks (post-checkout), LFS and the user's git config apply
+                    var short_name = new_branch_name.has_prefix ("refs/heads/") ?
+                        new_branch_name.substring ("refs/heads/".length) : new_branch_name;
+                    string message;
+                    if (!HostExec.run_git (git_repo.get_workdir ().get_path (), { "checkout", "--force", short_name, "--" }, out message)) {
+                        throw new IOError.FAILED (message);
+                    }
+                } else {
+                    git_repo.set_head (new_branch_name);
+                    var options = new Ggit.CheckoutOptions () {
+                        //Ensure documents match checked out branch (deal with potential conflicts/losses beforehand)
+                        strategy = Ggit.CheckoutStrategy.FORCE
+                    };
 
-                git_repo.checkout_head (options);
+                    git_repo.checkout_head (options);
+                }
+
                 branch_name = new_branch_name;
                 //TODO limit recent to ? branches and persist
                 recently_used_branches.add ((Ggit.Ref)new_head_branch);
@@ -356,6 +367,17 @@ namespace Scratch.Services {
         }
 
         public bool create_new_branch (string name) {
+            if (HostExec.available) {
+                // Oculus: host git; a name starting with '-' would be read as an option
+                string message;
+                if (name.has_prefix ("-") || !HostExec.run_git (git_repo.get_workdir ().get_path (), { "checkout", "-b", name }, out message)) {
+                    warning ("Failed to create new branch");
+                    return false;
+                }
+
+                return true;
+            }
+
             try {
                 Ggit.Object git_object = git_repo.get_head ().lookup ();
                 var new_branch = git_repo.create_branch (name, git_object, Ggit.CreateFlags.NONE);
