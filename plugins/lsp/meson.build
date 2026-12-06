@@ -5,7 +5,9 @@ module_files = [
     'RpcClient.vala',
     'Servers.vala',
     'Session.vala',
-    'Text.vala'
+    'Text.vala',
+    'Edits.vala',
+    'LspOutline.vala'
 ]
 
 module_deps = [

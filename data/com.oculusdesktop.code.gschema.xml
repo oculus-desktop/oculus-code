@@ -163,6 +163,11 @@
       <summary>Run the terminal pane on the host system</summary>
       <description>Oculus: start the terminal's shell on the host (through flatpak-spawn) instead of inside the sandbox, so it sees the host's tools, SSH agent and containers. Ignored when the app has no host access.</description>
     </key>
+    <key name="lsp-format-on-save" type="b">
+      <default>false</default>
+      <summary>Format documents with the language server when saving</summary>
+      <description>Oculus: after saving, ask the language server to format the document and save again if it changed anything.</description>
+    </key>
     <key name="style-scheme" type="s">
       <default>'elementary-light'</default>
       <summary>Preferred Style Scheme</summary>

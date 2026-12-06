@@ -42,6 +42,12 @@ public class Scratch.Dialogs.Preferences : Granite.Dialog {
             ));
         }
 
+        general_box.add (new SettingSwitch (
+            _("Format on save with the language server"),
+            "lsp-format-on-save",
+            _("Only for languages whose language server supports formatting")
+        ));
+
         var indent_width = new Gtk.SpinButton.with_range (1, 24, 1);
         Scratch.settings.bind ("indent-width", indent_width, "value", DEFAULT);
 

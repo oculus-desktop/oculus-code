@@ -14,6 +14,11 @@ public class Scratch.Plugins.Lsp.Session : Object {
     public bool ready { get; private set; default = false; }
     public bool failed { get; private set; default = false; }
     public string trigger_characters { get; private set; default = ""; }
+    public string signature_triggers { get; private set; default = "(,"; }
+    public bool can_rename { get; private set; default = false; }
+    public bool can_code_action { get; private set; default = false; }
+    public bool can_format { get; private set; default = false; }
+    public bool can_symbols { get; private set; default = false; }
     public int open_documents = 0;
     public uint shutdown_timeout = 0;
 
@@ -127,8 +132,35 @@ public class Scratch.Plugins.Lsp.Session : Object {
             }
         }
 
+        if (caps != null) {
+            can_rename = provides (caps, "renameProvider");
+            can_code_action = provides (caps, "codeActionProvider");
+            can_format = provides (caps, "documentFormattingProvider");
+            can_symbols = provides (caps, "documentSymbolProvider");
+            if (caps.has_member ("signatureHelpProvider")) {
+                var sp = caps.get_member ("signatureHelpProvider");
+                if (sp.get_node_type () == Json.NodeType.OBJECT && sp.get_object ().has_member ("triggerCharacters")) {
+                    var sb = new StringBuilder ();
+                    sp.get_object ().get_array_member ("triggerCharacters").foreach_element ((a, i, n) => {
+                        sb.append (n.get_string ());
+                    });
+                    signature_triggers = sb.str;
+                }
+            }
+        }
+
         client.notify_server ("initialized", Text.node (new Json.Object ()));
         return true;
+    }
+
+    /** A server capability is either `true` or an options object. */
+    private static bool provides (Json.Object caps, string name) {
+        if (!caps.has_member (name)) {
+            return false;
+        }
+
+        var node = caps.get_member (name);
+        return node.get_node_type () == Json.NodeType.OBJECT || (node.get_node_type () == Json.NodeType.VALUE && node.get_boolean ());
     }
 
     private static Json.Object capabilities () {
@@ -159,8 +191,32 @@ public class Scratch.Plugins.Lsp.Session : Object {
         text_document.set_object_member ("publishDiagnostics", publish);
         text_document.set_object_member ("definition", new Json.Object ());
 
+        var signature_info = new Json.Object ();
+        signature_info.set_array_member ("documentationFormat", markup);
+        var signature = new Json.Object ();
+        signature.set_object_member ("signatureInformation", signature_info);
+        text_document.set_object_member ("signatureHelp", signature);
+
+        var rename = new Json.Object ();
+        rename.set_boolean_member ("prepareSupport", false);
+        text_document.set_object_member ("rename", rename);
+        text_document.set_object_member ("formatting", new Json.Object ());
+        var symbol = new Json.Object ();
+        symbol.set_boolean_member ("hierarchicalDocumentSymbolSupport", true);
+        text_document.set_object_member ("documentSymbol", symbol);
+        var code_action_literal = new Json.Object ();
+        var kinds = new Json.Object ();
+        kinds.set_array_member ("valueSet", new Json.Array ());
+        code_action_literal.set_object_member ("codeActionKind", kinds);
+        var code_action = new Json.Object ();
+        code_action.set_object_member ("codeActionLiteralSupport", code_action_literal);
+        text_document.set_object_member ("codeAction", code_action);
+
         var workspace = new Json.Object ();
         workspace.set_boolean_member ("workspaceFolders", true);
+        var edit_caps = new Json.Object ();
+        edit_caps.set_boolean_member ("documentChanges", true);
+        workspace.set_object_member ("workspaceEdit", edit_caps);
 
         var caps = new Json.Object ();
         caps.set_object_member ("textDocument", text_document);

@@ -15,6 +15,8 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
     private Gtk.Label empty_label;
     private string root = "";
     private SimpleAction? action = null;
+    private Discovery discovery = new Discovery ();
+    private uint reload_serial = 0;
 
     private class TaskRow : Gtk.ListBoxRow {
         public Task task;
@@ -154,6 +156,31 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
         }
 
         empty_label.visible = tasks.size == 0;
+        list.invalidate_filter ();
+        discover_more.begin (tasks);
+    }
+
+    /** Add the tasks the build tools report once they answer, skipping any command already listed. */
+    private async void discover_more (Gee.List<Task> known) {
+        var my_serial = ++reload_serial;
+        var project = root;
+        var extra = yield discovery.discover (project);
+        if (my_serial != reload_serial || project != root) {
+            return;
+        }
+
+        var commands = new Gee.HashSet<string> ();
+        foreach (var task in known) {
+            commands.add (task.command);
+        }
+
+        foreach (var task in extra) {
+            if (commands.add (task.command)) {
+                list.add (new TaskRow (task));
+            }
+        }
+
+        empty_label.visible = list.get_children ().length () == 0;
         list.invalidate_filter ();
     }
 

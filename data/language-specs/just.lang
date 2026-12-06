@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: LGPL-2.1-or-later
+  SPDX-FileCopyrightText: 2026 Oculus Desktop
+  just (command runner) syntax highlighting.
+-->
+<language id="just" name="Justfile" version="2.0" _section="Other">
+  <metadata>
+    <property name="mimetypes">text/x-justfile</property>
+    <property name="globs">justfile;Justfile;.justfile;*.just</property>
+    <property name="line-comment-start">#</property>
+  </metadata>
+
+  <styles>
+    <style id="comment"  name="Comment"  map-to="def:comment"/>
+    <style id="string"   name="String"   map-to="def:string"/>
+    <style id="keyword"  name="Keyword"  map-to="def:keyword"/>
+    <style id="recipe"   name="Recipe"   map-to="def:function"/>
+    <style id="variable" name="Variable" map-to="def:identifier"/>
+    <style id="attribute" name="Attribute" map-to="def:preprocessor"/>
+  </styles>
+
+  <definitions>
+    <context id="just" class="no-spell-check">
+      <include>
+        <context id="comment" style-ref="comment" end-at-line-end="true" class="comment" class-disabled="no-spell-check">
+          <start>#</start>
+        </context>
+        <context id="attribute" style-ref="attribute">
+          <match>^\[[a-z-]+(\([^)]*\))?\]</match>
+        </context>
+        <context id="string" style-ref="string" end-at-line-end="true">
+          <start>"</start>
+          <end>"</end>
+        </context>
+        <context id="raw-string" style-ref="string" end-at-line-end="true">
+          <start>'</start>
+          <end>'</end>
+        </context>
+        <context id="interpolation" style-ref="variable">
+          <match>\{\{[^}]*\}\}</match>
+        </context>
+        <context id="keywords" style-ref="keyword">
+          <keyword>set</keyword>
+          <keyword>export</keyword>
+          <keyword>import</keyword>
+          <keyword>mod</keyword>
+          <keyword>alias</keyword>
+          <keyword>if</keyword>
+          <keyword>else</keyword>
+        </context>
+        <context id="recipe-head" style-ref="recipe">
+          <match>^@?[a-zA-Z_][a-zA-Z0-9_-]*(?=[^:=\n]*:(?!=))</match>
+        </context>
+      </include>
+    </context>
+  </definitions>
+</language>

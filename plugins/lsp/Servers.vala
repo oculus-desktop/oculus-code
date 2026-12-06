@@ -11,6 +11,8 @@ public class Scratch.Plugins.Lsp.ServerSpec : Object {
     public string[] args;
     public string[] tools;
     public string[] languages;
+    /** Shipped inside the Flatpak (so it must run in the sandbox, never through flatpak-spawn --host). */
+    public bool bundled = false;
 
     /**
      * argv that starts the server in the project, on the host when the app may. Resolution order, all in one shell
@@ -18,6 +20,15 @@ public class Scratch.Plugins.Lsp.ServerSpec : Object {
      * PATH, then `mise x <tools> -- <command>` (installs the tools on first use, honouring the project's mise.toml).
      */
     public string[] launch_argv (string directory) {
+        if (bundled && Environment.find_program_in_path (command) != null) {
+            string[] direct = { command };
+            foreach (var arg in args) {
+                direct += arg;
+            }
+
+            return direct;
+        }
+
         string[] argv = {
             "sh", "-c",
             "cmd=$1; tools=$2; shift 2; " +
@@ -58,6 +69,7 @@ public class Scratch.Plugins.Lsp.Registry : Object {
                 spec.args = strings (o.get_array_member ("args"));
                 spec.tools = strings (o.get_array_member ("tools"));
                 spec.languages = strings (o.get_array_member ("languages"));
+                spec.bundled = o.has_member ("bundled") && o.get_boolean_member ("bundled");
                 specs.add (spec);
             });
         } catch (Error e) {

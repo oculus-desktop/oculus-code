@@ -17,6 +17,8 @@ public class Scratch.Plugins.Lsp.RpcClient : Object {
 
     public signal void notification (string method, Json.Node? params);
     public signal void exited ();
+    /** The server asked us to apply a WorkspaceEdit (workspace/applyEdit). */
+    public signal void edit_requested (Json.Node edit);
 
     public bool running { get; private set; default = false; }
 
@@ -137,7 +139,14 @@ public class Scratch.Plugins.Lsp.RpcClient : Object {
             if (obj.has_member ("id")) {
                 // A request from the server (progress creation, dynamic registration, configuration): answer with an
                 // empty result so it does not wait on us
-                respond (obj.get_member ("id"), method == "workspace/configuration" ? new Json.Node.alloc ().init_array (new Json.Array ()) : null);
+                if (method == "workspace/applyEdit" && params != null && params.get_object ().has_member ("edit")) {
+                    edit_requested (params.get_object ().get_member ("edit").copy ());
+                    var applied = new Json.Object ();
+                    applied.set_boolean_member ("applied", true);
+                    respond (obj.get_member ("id"), new Json.Node.alloc ().init_object (applied));
+                } else {
+                    respond (obj.get_member ("id"), method == "workspace/configuration" ? new Json.Node.alloc ().init_array (new Json.Array ()) : null);
+                }
             } else {
                 notification (method, params);
             }

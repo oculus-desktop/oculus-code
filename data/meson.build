@@ -88,3 +88,9 @@ endif
 install_man(
     'com.oculusdesktop.code.1'
 )
+
+# Languages GtkSourceView does not ship (Zig, just)
+install_data([
+  'language-specs/zig.lang',
+  'language-specs/just.lang',
+], install_dir: get_option('datadir') / 'gtksourceview-4' / 'language-specs')

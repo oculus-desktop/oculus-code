@@ -18,6 +18,7 @@
     { "id": "toml",       "languages": ["toml"], "lsp_id": "toml", "command": "taplo", "args": ["lsp", "stdio"], "tools": ["taplo"] },
     { "id": "lua",        "languages": ["lua"], "lsp_id": "lua", "command": "lua-language-server", "args": [], "tools": ["lua-language-server"] },
     { "id": "terraform",  "languages": ["terraform", "hcl"], "lsp_id": "terraform", "command": "terraform-ls", "args": ["serve"], "tools": ["terraform-ls"] },
+    { "id": "vala",       "languages": ["vala"], "lsp_id": "vala", "command": "vala-language-server", "args": [], "tools": ["vala-language-server"], "bundled": true },
     { "id": "zig",        "languages": ["zig"], "lsp_id": "zig", "command": "zls", "args": [], "tools": ["zig", "zls"] }
   ]
 }

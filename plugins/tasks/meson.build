@@ -2,7 +2,9 @@ module_name = 'tasks'
 
 module_files = [
     'plugin.vala',
-    'Providers.vala'
+    'Providers.vala',
+    'Parsers.vala',
+    'Discovery.vala'
 ]
 
 module_deps = [

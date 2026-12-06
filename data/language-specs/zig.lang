@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: LGPL-2.1-or-later
+  SPDX-FileCopyrightText: 2026 Oculus Desktop
+  Zig syntax highlighting (GtkSourceView lacks it).
+-->
+<language id="zig" name="Zig" version="2.0" _section="Source">
+  <metadata>
+    <property name="mimetypes">text/x-zig</property>
+    <property name="globs">*.zig;*.zon</property>
+    <property name="line-comment-start">//</property>
+  </metadata>
+
+  <styles>
+    <style id="comment"   name="Comment"        map-to="def:comment"/>
+    <style id="doc"       name="Doc Comment"    map-to="def:doc-comment"/>
+    <style id="string"    name="String"         map-to="def:string"/>
+    <style id="char"      name="Character"      map-to="def:character"/>
+    <style id="escape"    name="Escape"         map-to="def:special-char"/>
+    <style id="keyword"   name="Keyword"        map-to="def:keyword"/>
+    <style id="type"      name="Type"           map-to="def:type"/>
+    <style id="constant"  name="Constant"       map-to="def:special-constant"/>
+    <style id="number"    name="Number"         map-to="def:decimal"/>
+    <style id="builtin"   name="Builtin"        map-to="def:preprocessor"/>
+  </styles>
+
+  <definitions>
+    <context id="zig" class="no-spell-check">
+      <include>
+        <context id="doc-comment" style-ref="doc" end-at-line-end="true" class="comment" class-disabled="no-spell-check">
+          <start>//[/!]</start>
+        </context>
+        <context id="line-comment" style-ref="comment" end-at-line-end="true" class="comment" class-disabled="no-spell-check">
+          <start>//</start>
+        </context>
+        <context id="multiline-string" style-ref="string" end-at-line-end="true">
+          <start>\\\\</start>
+        </context>
+        <context id="string" style-ref="string" end-at-line-end="true" class="string" class-disabled="no-spell-check">
+          <start>"</start>
+          <end>"</end>
+          <include>
+            <context id="escape" style-ref="escape">
+              <match>\\(x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|[nrt\\'"])</match>
+            </context>
+          </include>
+        </context>
+        <context id="char" style-ref="char">
+          <match>'(\\.|[^\\'])+'</match>
+        </context>
+        <context id="builtin-call" style-ref="builtin">
+          <match>@[A-Za-z_][A-Za-z0-9_]*</match>
+        </context>
+        <context id="keywords" style-ref="keyword">
+          <keyword>addrspace</keyword>
+          <keyword>align</keyword>
+          <keyword>allowzero</keyword>
+          <keyword>and</keyword>
+          <keyword>anyframe</keyword>
+          <keyword>asm</keyword>
+          <keyword>async</keyword>
+          <keyword>await</keyword>
+          <keyword>break</keyword>
+          <keyword>callconv</keyword>
+          <keyword>catch</keyword>
+          <keyword>comptime</keyword>
+          <keyword>const</keyword>
+          <keyword>continue</keyword>
+          <keyword>defer</keyword>
+          <keyword>else</keyword>
+          <keyword>enum</keyword>
+          <keyword>errdefer</keyword>
+          <keyword>error</keyword>
+          <keyword>export</keyword>
+          <keyword>extern</keyword>
+          <keyword>fn</keyword>
+          <keyword>for</keyword>
+          <keyword>if</keyword>
+          <keyword>inline</keyword>
+          <keyword>linksection</keyword>
+          <keyword>noalias</keyword>
+          <keyword>nosuspend</keyword>
+          <keyword>noinline</keyword>
+          <keyword>opaque</keyword>
+          <keyword>or</keyword>
+          <keyword>orelse</keyword>
+          <keyword>packed</keyword>
+          <keyword>pub</keyword>
+          <keyword>resume</keyword>
+          <keyword>return</keyword>
+          <keyword>struct</keyword>
+          <keyword>suspend</keyword>
+          <keyword>switch</keyword>
+          <keyword>test</keyword>
+          <keyword>threadlocal</keyword>
+          <keyword>try</keyword>
+          <keyword>union</keyword>
+          <keyword>unreachable</keyword>
+          <keyword>usingnamespace</keyword>
+          <keyword>var</keyword>
+          <keyword>volatile</keyword>
+          <keyword>while</keyword>
+        </context>
+        <context id="constants" style-ref="constant">
+          <keyword>true</keyword>
+          <keyword>false</keyword>
+          <keyword>null</keyword>
+          <keyword>undefined</keyword>
+        </context>
+        <context id="types" style-ref="type">
+          <match>\b([iu][0-9]+|f(16|32|64|80|128)|usize|isize|bool|void|noreturn|type|anyerror|anyopaque|comptime_int|comptime_float|c_int|c_uint|c_long|c_char)\b</match>
+        </context>
+        <context id="number" style-ref="number">
+          <match>\b(0x[0-9a-fA-F_]+|0o[0-7_]+|0b[01_]+|[0-9][0-9_]*(\.[0-9_]+)?([eE][+-]?[0-9_]+)?)\b</match>
+        </context>
+      </include>
+    </context>
+  </definitions>
+</language>

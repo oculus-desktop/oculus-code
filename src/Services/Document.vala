@@ -33,6 +33,10 @@ namespace Scratch.Services {
         public signal void doc_opened ();
         public signal void doc_closed (); // Connects to some plugins
 
+        /** Oculus: plugins (the language server client) may provide the symbol outline for languages without one. */
+        public delegate Scratch.Services.SymbolOutline? OutlineFactory (Document doc);
+        public static OutlineFactory? outline_factory = null;
+
         // The parent window's actions
         public unowned SimpleActionGroup actions { get; set construct; }
 
@@ -1316,6 +1320,12 @@ namespace Scratch.Services {
                     case "text/x-c++src":
                     case "text/x-c++hdr":
                        outline = new CtagsSymbolOutline (this);
+                       break;
+                    default:
+                       if (outline_factory != null) {
+                           outline = outline_factory (this);
+                       }
+
                        break;
                 }
 

@@ -66,7 +66,7 @@ namespace Scratch.Plugins.Tasks.Providers {
     }
 
     /** Shell quoting only when needed, so the palette shows `just deploy`, not `just 'deploy'`. */
-    private string quote (string s) {
+    public string quote (string s) {
         if (Regex.match_simple ("^[A-Za-z0-9_./:@%+=-]+$", s)) {
             return s;
         }
