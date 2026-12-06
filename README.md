@@ -1,3 +1,8 @@
+> **Oculus Desktop fork.** This is `oculus-desktop/oculus-code`, a downstream fork of [elementary Code](https://github.com/elementary/code)
+> (upstream release 8.4.0, GTK3). It is versioned with the platform (`27.0-<N>` tags), built as the `com.oculusdesktop.code`
+> Flatpak by [flatpak-remote](https://github.com/oculus-desktop/flatpak-remote), and adds developer integration (host git and
+> terminal, LSP, project tasks). Changes are never sent to elementary. See the Oculus `docs` repository (ADR 0010).
+
 # Code
 [![Translation status](https://l10n.elementary.io/widgets/code/-/svg-badge.svg)](https://l10n.elementary.io/projects/code/?utm_source=widget)
 
