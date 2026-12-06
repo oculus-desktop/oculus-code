@@ -36,3 +36,9 @@ To install, use `ninja install`, then execute with `com.oculusdesktop.code`
 
     sudo ninja install
     com.oculusdesktop.code
+
+## Developer integration
+
+- **Language servers** (`plugins/lsp`): completion, diagnostics (with a Problems list in the toolbar), hover, and go to definition (F12 or Ctrl+click). Servers come from the project, the host PATH, or `mise` on first use.
+- **Run Task** (`plugins/tasks`, Ctrl+Shift+T): detects .NET, Maven, Gradle, uv/pip, Bundler/Rails, Cargo, Go, mise, just, make, npm-family and dev containers, and runs the chosen task in the terminal pane on the host.
+- Tests: `tests/lsp/run.sh`, `tests/tasks-run.sh`.

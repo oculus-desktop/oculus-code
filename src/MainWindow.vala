@@ -1447,6 +1447,21 @@ public class Scratch.MainWindow : Hdy.Window {
         }
     }
 
+    /**
+     * Run a command line in the terminal pane's shell (the host shell when the terminal runs on the host), in
+     * `directory`. Used by the task palette. Ctrl+U first discards anything half-typed at the prompt.
+     */
+    public void run_in_terminal (string command, string directory) {
+        if (!terminal.visible) {
+            var toggle_terminal_action = Utils.action_from_group (ACTION_TOGGLE_TERMINAL, actions);
+            toggle_terminal_action.activate (null);
+        }
+
+        var line = "\x15" + "cd %s && %s\n".printf (Shell.quote (directory), command);
+        terminal.terminal.feed_child (line.data);
+        terminal.terminal.grab_focus ();
+    }
+
     private void action_open_in_terminal (SimpleAction action, Variant? param) {
         // Ensure terminal is visible
         if (!terminal.visible) {

@@ -1,0 +1,9 @@
+[Plugin]
+Name=Run Tasks
+Module=tasks
+Loader=C
+IAge=2
+Description=Detect the project's build, run and test tasks (.NET, Maven, Gradle, uv, Bundler, Cargo, Go, mise, just, make, npm) and run them in the terminal
+Authors=Oculus Desktop
+Copyright=Copyright © 2026 Oculus Desktop
+Website=https://github.com/oculus-desktop/oculus-code
