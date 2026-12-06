@@ -24,8 +24,8 @@ install_data([
 ], install_dir: get_option('datadir') / meson.project_name() / 'fonts')
 
 install_data(
-    'io.elementary.code.gschema.xml',
-    'io.elementary.code.plugins.spell.gschema.xml',
+    'com.oculusdesktop.code.gschema.xml',
+    'com.oculusdesktop.code.plugins.spell.gschema.xml',
     install_dir: get_option('prefix') / get_option('datadir') / 'glib-2.0' / 'schemas'
 )
 
@@ -40,14 +40,14 @@ endif
 
 # Set the executable name and translate the desktop files
 desktop_in_file = configure_file(
-    input: 'io.elementary.code.desktop.in.in',
+    input: 'com.oculusdesktop.code.desktop.in.in',
     output: '@BASENAME@',
     configuration: config_data
 )
 
 desktop_file = i18n.merge_file(
     input: desktop_in_file,
-    output: 'io.elementary.code.desktop',
+    output: 'com.oculusdesktop.code.desktop',
     po_dir: meson.project_source_root () / 'po' / 'extra',
     type: 'desktop',
     install_dir: get_option('datadir') / 'applications',
@@ -86,5 +86,5 @@ if get_option ('have_pkexec')
 endif
 
 install_man(
-    'io.elementary.code.1'
+    'com.oculusdesktop.code.1'
 )

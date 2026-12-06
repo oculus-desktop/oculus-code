@@ -1,5 +1,5 @@
 project(
-    'io.elementary.code',
+    'com.oculusdesktop.code',
     'vala', 'c',
     meson_version: '>= 0.58.0',
     version: '8.4.0'

@@ -27,7 +27,7 @@ Run `meson build` to configure the build environment. Change to the build direct
     cd build
     ninja test
 
-To install, use `ninja install`, then execute with `io.elementary.code`
+To install, use `ninja install`, then execute with `com.oculusdesktop.code`
 
     sudo ninja install
-    io.elementary.code
+    com.oculusdesktop.code

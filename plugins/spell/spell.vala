@@ -38,7 +38,7 @@ public class Scratch.Plugins.Spell: Peas.ExtensionBase, Scratch.Services.Activat
     }
 
     public void activate () {
-        settings = new GLib.Settings (Constants.PROJECT_NAME + ".plugins.spell");
+        settings = new GLib.Settings ("io.elementary.code.plugins.spell");
 
         // Restore the last dictionary used.
         lang_dict = settings.get_string ("language");

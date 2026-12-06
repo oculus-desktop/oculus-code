@@ -66,9 +66,9 @@ namespace Scratch {
             add_main_option_entries (ENTRIES);
 
             // Init settings
-            saved_state = new GLib.Settings (Constants.PROJECT_NAME + ".saved-state");
-            settings = new GLib.Settings (Constants.PROJECT_NAME + ".settings");
-            service_settings = new GLib.Settings (Constants.PROJECT_NAME + ".services");
+            saved_state = new GLib.Settings ("io.elementary.code.saved-state");
+            settings = new GLib.Settings ("io.elementary.code.settings");
+            service_settings = new GLib.Settings ("io.elementary.code.services");
             privacy_settings = new GLib.Settings ("org.gnome.desktop.privacy");
             var desktop_interface_settings = new GLib.Settings ("org.gnome.desktop.interface");
             desktop_interface_settings.bind ("monospace-font-name", this, "system-monospace-font", GET);
@@ -95,7 +95,7 @@ namespace Scratch {
             /* Only allow running with root privileges using pkexec, not using sudo */
             if (Posix.getuid () == 0 && GLib.Environment.get_variable ("PKEXEC_UID") == null) {
 #if HAVE_PKEXEC
-                warning ("Running Code using sudo is not possible. Use: pkexec io.elementary.code");
+                warning ("Running Code using sudo is not possible. Use: pkexec com.oculusdesktop.code");
 #endif
                 quit ();
                 return 1;
@@ -164,7 +164,7 @@ namespace Scratch {
             );
 
             weak Gtk.IconTheme default_theme = Gtk.IconTheme.get_default ();
-            default_theme.add_resource_path ("/io/elementary/code");
+            default_theme.add_resource_path ("/com/oculusdesktop/code");
         }
 
         protected override void activate () {
@@ -253,7 +253,7 @@ namespace Scratch {
 // The gperftools library must be installed (libgoogle-perftools-dev)
 // Amend the profile report paths as required
 #if PROFILING
-            // Visualize the cpu profile with e.g. google-pprof --functions --gv /usr/bin/io.elementary.code <profile_path>
+            // Visualize the cpu profile with e.g. google-pprof --functions --gv /usr/bin/com.oculusdesktop.code <profile_path>
             // Use --focus=<regexp> and --ignore=<regexp> to filter/prune nodes displayed
             var profile_path = Path.build_filename (Environment.get_home_dir (), "CpuProfileCodeApplication.prof");
             // Start CPU profiling
@@ -263,7 +263,7 @@ namespace Scratch {
 #if HEAP_PROFILING
             // NOTE: Heap profiling at this point slows the program down **a lot** It will take tens of seconds to load.
             // The output path will have the suffix '.NNNN.heap' appended
-            // Visualize the profile with e.g. google-pprof --gv /usr/bin/io.elementary.code <profile_path>
+            // Visualize the profile with e.g. google-pprof --gv /usr/bin/com.oculusdesktop.code <profile_path>
             // Use --focus=<regexp> and --ignore=<regexp> to filter/prune nodes displayed
             var heap_profile_path = Path.build_filename (Environment.get_home_dir (), "HeapProfileCodeApplication");
             // Start heap profiling

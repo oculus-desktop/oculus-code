@@ -5,7 +5,7 @@
 <policyconfig>
   <vendor>elementary</vendor>
   <vendor_url>https://github.com/elementary/code</vendor_url>
-  <icon_name>io.elementary.code</icon_name>
+  <icon_name>com.oculusdesktop.code</icon_name>
   <action id="org.freedesktop.policykit.pkexec.io.elementary.code">
    <description>Run Code as Administrator</description>
    <message>Authentication is required to run Code as Administrator</message>
