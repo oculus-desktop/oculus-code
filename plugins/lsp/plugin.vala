@@ -106,6 +106,8 @@ public class Scratch.Plugins.Lsp.CompletionProvider : Object, Gtk.SourceCompleti
 
 /** Everything the plugin tracks about one open document. */
 public class Scratch.Plugins.Lsp.DocState : Object {
+    public signal void diagnostics_changed ();
+
     public Scratch.Services.Document doc { get; construct; }
     public Session? session = null;
     public string uri = "";
@@ -144,6 +146,7 @@ public class Scratch.Plugins.Lsp.DocState : Object {
         session = s;
         uri = doc.file.get_uri ();
         buffer.changed.connect (on_changed);
+        buffer.modified_changed.connect (on_modified_changed);
 
         var table = buffer.get_tag_table ();
         error_tag = table.lookup ("lsp-error");
@@ -181,6 +184,13 @@ public class Scratch.Plugins.Lsp.DocState : Object {
         session.client.notify_server ("textDocument/didOpen", Text.node (params));
         opened = true;
         session.open_documents++;
+    }
+
+    private void on_modified_changed () {
+        // Saving (and reloading) clears the modified flag: tell the server so servers that check on save run
+        if (!buffer.get_modified ()) {
+            send_save ();
+        }
     }
 
     private void on_changed () {
@@ -253,6 +263,7 @@ public class Scratch.Plugins.Lsp.DocState : Object {
         }
 
         buffer.changed.disconnect (on_changed);
+        buffer.modified_changed.disconnect (on_modified_changed);
         if (provider != null) {
             try {
                 doc.source_view.completion.remove_provider (provider);
@@ -284,6 +295,34 @@ public class Scratch.Plugins.Lsp.DocState : Object {
             var severity = d.has_member ("severity") ? d.get_int_member ("severity") : 1;
             buffer.apply_tag (severity == 1 ? error_tag : warning_tag, from, to);
         });
+
+        diagnostics_changed ();
+    }
+
+    public void count (out int errors, out int warnings) {
+        int e = 0;
+        int w = 0;
+        if (diagnostics != null) {
+            diagnostics.foreach_element ((a, i, n) => {
+                var severity = n.get_object ().has_member ("severity") ? n.get_object ().get_int_member ("severity") : 1;
+                if (severity == 1) {
+                    e++;
+                } else {
+                    w++;
+                }
+            });
+        }
+
+        errors = e;
+        warnings = w;
+    }
+
+    public void jump_to (Json.Object diagnostic) {
+        var start = diagnostic.get_object_member ("range").get_object_member ("start");
+        var at = Text.iter_at (buffer, (int) start.get_int_member ("line"), (int) start.get_int_member ("character"));
+        buffer.place_cursor (at);
+        doc.source_view.scroll_to_iter (at, 0.1, true, 0.0, 0.3);
+        doc.source_view.grab_focus ();
     }
 
     /** Messages of the diagnostics covering `iter`. */
@@ -324,6 +363,9 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
     private Gee.HashMap<Scratch.Services.Document, DocState> states = new Gee.HashMap<Scratch.Services.Document, DocState> ();
     private Gee.HashMap<string, Session> sessions = new Gee.HashMap<string, Session> ();
     private Gtk.Popover? popover = null;
+    private Gtk.MenuButton? problems_button = null;
+    private Gtk.Label? problems_label = null;
+    private Gtk.ListBox? problems_list = null;
     private uint hover_timeout = 0;
 
     public void activate () {
@@ -333,11 +375,17 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         plugins.hook_window.connect ((w) => {
             main_window = w;
         });
+        plugins.hook_toolbar.connect (build_problems_button);
         plugins.hook_document.connect (on_document);
     }
 
     public void deactivate () {
         plugins.hook_document.disconnect (on_document);
+        if (problems_button != null) {
+            problems_button.destroy ();
+            problems_button = null;
+        }
+
         foreach (var state in states.values) {
             state.close ();
         }
@@ -377,6 +425,7 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
     }
 
     private void on_document (Scratch.Services.Document doc) {
+        refresh_problems ();
         if (states.has_key (doc) || doc.file == null || registry == null) {
             return;
         }
@@ -387,6 +436,7 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         }
 
         var state = new DocState (doc);
+        state.diagnostics_changed.connect (refresh_problems);
         state.language = Registry.lsp_language (spec, doc.get_language_id (), doc.get_basename ());
         states[doc] = state;
 
@@ -431,6 +481,7 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         }
 
         state.close ();
+        refresh_problems ();
         var session = state.session;
         if (session != null && session.open_documents <= 0 && session.shutdown_timeout == 0) {
             // Keep the server around briefly: switching between files should not restart it
@@ -444,6 +495,98 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
                 return Source.REMOVE;
             });
         }
+    }
+
+    private void build_problems_button (Scratch.HeaderBar toolbar) {
+        problems_label = new Gtk.Label ("");
+        problems_button = new Gtk.MenuButton () {
+            image = new Gtk.Image.from_icon_name ("dialog-warning-symbolic", Gtk.IconSize.MENU),
+            tooltip_text = _("Problems reported by the language server"),
+            no_show_all = true
+        };
+        var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 3);
+        box.add (new Gtk.Image.from_icon_name ("dialog-warning-symbolic", Gtk.IconSize.MENU));
+        box.add (problems_label);
+        problems_button.remove (problems_button.get_child ());
+        problems_button.add (box);
+
+        problems_list = new Gtk.ListBox () {
+            selection_mode = Gtk.SelectionMode.NONE
+        };
+        problems_list.row_activated.connect ((row) => {
+            var item = row as ProblemRow;
+            if (item != null) {
+                item.state.jump_to (item.diagnostic);
+                problems_button.popover.popdown ();
+            }
+        });
+
+        var scrolled = new Gtk.ScrolledWindow (null, null) {
+            hscrollbar_policy = Gtk.PolicyType.NEVER,
+            min_content_width = 420,
+            max_content_height = 300,
+            propagate_natural_height = true
+        };
+        scrolled.add (problems_list);
+        scrolled.show_all ();
+        var pop = new Gtk.Popover (problems_button);
+        pop.add (scrolled);
+        problems_button.popover = pop;
+        toolbar.format_bar.add (problems_button);
+        refresh_problems ();
+    }
+
+    private class ProblemRow : Gtk.ListBoxRow {
+        public DocState state;
+        public Json.Object diagnostic;
+
+        public ProblemRow (DocState state, Json.Object diagnostic) {
+            this.state = state;
+            this.diagnostic = diagnostic;
+            var start = diagnostic.get_object_member ("range").get_object_member ("start");
+            var severity = diagnostic.has_member ("severity") ? diagnostic.get_int_member ("severity") : 1;
+            var label = new Gtk.Label ("%s  %d:%d  %s".printf (
+                severity == 1 ? "●" : "▲",
+                (int) start.get_int_member ("line") + 1,
+                (int) start.get_int_member ("character") + 1,
+                diagnostic.get_string_member ("message").split ("\n")[0]
+            )) {
+                xalign = 0,
+                ellipsize = Pango.EllipsizeMode.END,
+                margin = 3
+            };
+            add (label);
+            show_all ();
+        }
+    }
+
+    private void refresh_problems () {
+        if (problems_button == null || main_window == null) {
+            return;
+        }
+
+        var doc = main_window.get_current_document ();
+        DocState? state = doc != null && states.has_key (doc) ? states[doc] : null;
+        problems_list.foreach ((c) => c.destroy ());
+        int errors = 0, warnings = 0;
+        if (state != null) {
+            state.count (out errors, out warnings);
+            if (state.diagnostics != null) {
+                state.diagnostics.foreach_element ((a, i, n) => {
+                    problems_list.add (new ProblemRow (state, n.get_object ()));
+                });
+            }
+        }
+
+        if (errors + warnings == 0) {
+            problems_button.hide ();
+            return;
+        }
+
+        problems_label.label = "%d · %d".printf (errors, warnings);
+        problems_button.tooltip_text = ngettext ("%d error", "%d errors", errors).printf (errors) + ", " +
+                                        ngettext ("%d warning", "%d warnings", warnings).printf (warnings);
+        problems_button.show_all ();
     }
 
     private void on_diagnostics (string uri, Json.Array list) {
