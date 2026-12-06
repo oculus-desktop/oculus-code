@@ -1,0 +1,9 @@
+[Plugin]
+Name=Language Servers
+Module=lsp
+Loader=C
+IAge=2
+Description=Code completion, diagnostics, hover and go to definition through language servers (installed on demand with mise)
+Authors=Oculus Desktop
+Copyright=Copyright © 2026 Oculus Desktop
+Website=https://github.com/oculus-desktop/oculus-code

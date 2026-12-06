@@ -1,0 +1,23 @@
+{
+  "_comment": "language servers by GtkSourceView language id. `tools` are mise tool specs (backend prefixes allowed) installed on first use; `command`/`args` start the server. Resolution order: ./node_modules/.bin, ./.venv/bin, the host PATH, then `mise x <tools> -- command`.",
+  "servers": [
+    { "id": "python",     "languages": ["python3", "python"], "lsp_id": "python",     "command": "basedpyright-langserver", "args": ["--stdio"], "tools": ["pipx:basedpyright"] },
+    { "id": "typescript", "languages": ["typescript", "js", "javascript", "typescript-jsx", "jsx"], "lsp_id": "typescript", "command": "typescript-language-server", "args": ["--stdio"], "tools": ["npm:typescript-language-server", "npm:typescript"] },
+    { "id": "html",       "languages": ["html"], "lsp_id": "html", "command": "vscode-html-language-server", "args": ["--stdio"], "tools": ["npm:vscode-langservers-extracted"] },
+    { "id": "css",        "languages": ["css", "scss", "less"], "lsp_id": "css", "command": "vscode-css-language-server", "args": ["--stdio"], "tools": ["npm:vscode-langservers-extracted"] },
+    { "id": "json",       "languages": ["json"], "lsp_id": "json", "command": "vscode-json-language-server", "args": ["--stdio"], "tools": ["npm:vscode-langservers-extracted"] },
+    { "id": "csharp",     "languages": ["c-sharp", "csharp"], "lsp_id": "csharp", "command": "csharp-ls", "args": [], "tools": ["dotnet", "dotnet:csharp-ls"] },
+    { "id": "java",       "languages": ["java"], "lsp_id": "java", "command": "jdtls", "args": [], "tools": ["java", "jdtls"] },
+    { "id": "go",         "languages": ["go"], "lsp_id": "go", "command": "gopls", "args": [], "tools": ["go", "go:golang.org/x/tools/gopls"] },
+    { "id": "rust",       "languages": ["rust"], "lsp_id": "rust", "command": "rust-analyzer", "args": [], "tools": ["rust", "rust-analyzer"] },
+    { "id": "c",          "languages": ["c", "cpp", "chdr", "cpphdr", "objc"], "lsp_id": "cpp", "command": "clangd", "args": [], "tools": ["github:clangd/clangd"] },
+    { "id": "ruby",       "languages": ["ruby", "rubyonrails"], "lsp_id": "ruby", "command": "ruby-lsp", "args": [], "tools": ["ruby", "gem:ruby-lsp"] },
+    { "id": "bash",       "languages": ["sh", "bash"], "lsp_id": "shellscript", "command": "bash-language-server", "args": ["start"], "tools": ["npm:bash-language-server"] },
+    { "id": "yaml",       "languages": ["yaml"], "lsp_id": "yaml", "command": "yaml-language-server", "args": ["--stdio"], "tools": ["npm:yaml-language-server"] },
+    { "id": "markdown",   "languages": ["markdown"], "lsp_id": "markdown", "command": "marksman", "args": ["server"], "tools": ["marksman"] },
+    { "id": "toml",       "languages": ["toml"], "lsp_id": "toml", "command": "taplo", "args": ["lsp", "stdio"], "tools": ["taplo"] },
+    { "id": "lua",        "languages": ["lua"], "lsp_id": "lua", "command": "lua-language-server", "args": [], "tools": ["lua-language-server"] },
+    { "id": "terraform",  "languages": ["terraform", "hcl"], "lsp_id": "terraform", "command": "terraform-ls", "args": ["serve"], "tools": ["terraform-ls"] },
+    { "id": "zig",        "languages": ["zig"], "lsp_id": "zig", "command": "zls", "args": [], "tools": ["zig", "zls"] }
+  ]
+}
