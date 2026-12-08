@@ -116,6 +116,12 @@ public class Scratch.Services.HostExec : Object {
 
     /** argv that starts the user's login shell on the host (from the passwd database, not the sandbox's $SHELL). */
     public static string[] host_shell (string? directory) {
+        // The Oculus build ships the shared helper (flatpak-remote), which also gives the shell a terminal on the
+        // host. It takes the directory and environment from this process. The plain spawn below has no job control.
+        if (Environment.find_program_in_path ("oculus-host-shell") != null) {
+            return { "oculus-host-shell" };
+        }
+
         // VTE_VERSION makes the host's /etc/profile.d/vte.sh report the working directory (OSC 7)
         var vte_version = "VTE_VERSION=%u".printf (Vte.get_minor_version () * 100 + Vte.get_micro_version ());
         return wrap (
