@@ -17,16 +17,12 @@
  * Authored by: Corentin Noël <corentin@elementary.io>
  */
 
-public class Code.Sidebar : Gtk.Grid {
-    public enum TargetType {
-        URI_LIST
-    }
-
+public class Code.Sidebar : Gtk.Box {
     public const string SIDEBAR_ACTION_GROUP = "sidebar";
     public const string SIDEBAR_ACTION_PREFIX = SIDEBAR_ACTION_GROUP + ".";
     public Gtk.Stack stack { get; private set; }
     public Code.ChooseProjectButton choose_project_button { get; private set; }
-    public Hdy.HeaderBar headerbar { get; private set; }
+    public Gtk.Widget headerbar { get; private set; }
     public GLib.MenuModel project_menu_model { get; construct; }
     // May show progress in different way in future
     public bool cloning_in_progress {
@@ -40,44 +36,54 @@ public class Code.Sidebar : Gtk.Grid {
     }
 
     private Gtk.StackSwitcher stack_switcher;
-    private Granite.Widgets.Toast cloning_success_toast;
+    private Granite.Toast cloning_success_toast;
 
     construct {
         orientation = Gtk.Orientation.VERTICAL;
-        get_style_context ().add_class (Gtk.STYLE_CLASS_SIDEBAR);
+        add_css_class ("sidebar");
 
         choose_project_button = new Code.ChooseProjectButton () {
             hexpand = true,
+            margin_start = 8,
+            margin_end = 8,
             valign = Gtk.Align.CENTER
         };
 
-        cloning_success_toast = new Granite.Widgets.Toast (_("Cloning complete")) {
+        cloning_success_toast = new Granite.Toast (_("Cloning complete")) {
             halign = CENTER,
             valign = START
         };
 
-        headerbar = new Hdy.HeaderBar () {
-            custom_title = choose_project_button,
-            show_close_button = true
+        // The project button fills the whole header, so this is a draggable box rather than a Gtk.HeaderBar
+        // (a HeaderBar only centres its title widget at its natural width)
+        var header_box = new Gtk.Box (HORIZONTAL, 0);
+        header_box.append (new Gtk.WindowControls (Gtk.PackType.START));
+        header_box.append (choose_project_button);
+        header_box.add_css_class ("titlebar");
+        header_box.add_css_class ("flat");
+        header_box.add_css_class ("sidebar-header");
+        headerbar = new Gtk.WindowHandle () {
+            child = header_box
         };
-        headerbar.get_style_context ().add_class (Gtk.STYLE_CLASS_FLAT);
 
-        stack = new Gtk.Stack ();
-        stack.transition_type = Gtk.StackTransitionType.SLIDE_LEFT_RIGHT;
+        stack = new Gtk.Stack () {
+            transition_type = Gtk.StackTransitionType.SLIDE_LEFT_RIGHT,
+            vexpand = true
+        };
 
         var overlay = new Gtk.Overlay () {
-            child = stack
+            child = stack,
+            vexpand = true
         };
         overlay.add_overlay (cloning_success_toast);
 
-        stack_switcher = new Gtk.StackSwitcher ();
-        stack_switcher.no_show_all = true;
-        stack_switcher.visible = false;
-        stack_switcher.stack = stack;
-        stack_switcher.homogeneous = true;
+        stack_switcher = new Gtk.StackSwitcher () {
+            stack = stack,
+            visible = false
+        };
 
         var actionbar = new Gtk.ActionBar ();
-        actionbar.get_style_context ().add_class (Gtk.STYLE_CLASS_INLINE_TOOLBAR);
+        actionbar.add_css_class ("inline-toolbar");
 
         var collapse_all_menu_item = new GLib.MenuItem (_("Collapse All"), Scratch.MainWindow.ACTION_PREFIX
         + Scratch.MainWindow.ACTION_COLLAPSE_ALL_FOLDERS);
@@ -102,91 +108,71 @@ public class Code.Sidebar : Gtk.Grid {
         };
         var project_menu_button = new Gtk.MenuButton () {
             hexpand = true,
-            use_popover = false,
             menu_model = project_menu_model,
             child = label
         };
 
         actionbar.pack_start (project_menu_button);
 
-        add (headerbar);
-        add (stack_switcher);
-        add (overlay);
-        add (actionbar);
+        append (headerbar);
+        append (stack_switcher);
+        append (overlay);
+        append (actionbar);
 
-        stack.add.connect (() => {
-            if (stack.get_children ().length () > 1) {
-                stack_switcher.no_show_all = false;
-                stack_switcher.show_all ();
-            }
-
-            stack.no_show_all = false;
-            stack.show_all ();
-        });
-
-        Gtk.TargetEntry uris = {"text/uri-list", 0, TargetType.URI_LIST};
-        Gtk.drag_dest_set (this, Gtk.DestDefaults.ALL, {uris}, Gdk.DragAction.COPY);
-        drag_data_received.connect (drag_received);
+        // Folders dropped on the sidebar are opened as projects
+        var drop_target = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY);
+        drop_target.drop.connect (on_drop);
+        add_controller (drop_target);
     }
 
-    private void drag_received (Gtk.Widget w,
-                                Gdk.DragContext ctx,
-                                int x,
-                                int y,
-                                Gtk.SelectionData sel,
-                                uint info,
-                                uint time) {
-
-        if (info == TargetType.URI_LIST) {
-            var uri_list = sel.get_uris ();
-            GLib.List<GLib.File> folder_list = null;
-            foreach (unowned var uri in uri_list) {
-                var file = GLib.File.new_for_uri (uri);
-                // Blocking but for simplicity omit cancellable for now
-                var ftype = file.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
-                if (ftype == GLib.FileType.DIRECTORY) {
-                  folder_list.prepend (file);
-                }
-            }
-
-            foreach (var folder in folder_list) {
-                var win_group = get_action_group (Scratch.MainWindow.ACTION_GROUP);
-                win_group.activate_action (
-                    Scratch.MainWindow.ACTION_OPEN_FOLDER,
-                    new Variant.string (folder.get_path ())
-                );
-            }
-
-            Gtk.drag_finish (ctx, folder_list.length () > 0, false, time);
+    private bool on_drop (Value val, double x, double y) {
+        var file_list = (Gdk.FileList?) val.get_boxed ();
+        if (file_list == null) {
+            return false;
         }
+
+        GLib.List<GLib.File> folder_list = null;
+        foreach (unowned var file in file_list.get_files ()) {
+            // Blocking but for simplicity omit cancellable for now
+            var ftype = file.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+            if (ftype == GLib.FileType.DIRECTORY) {
+                folder_list.prepend (file);
+            }
+        }
+
+        foreach (var folder in folder_list) {
+            var win_group = get_root () as ActionGroup;
+            win_group.activate_action (
+                Scratch.MainWindow.ACTION_OPEN_FOLDER,
+                new Variant.string (folder.get_path ())
+            );
+        }
+
+        return folder_list.length () > 0;
+    }
+
+    private void update_switcher_visibility () {
+        stack_switcher.visible = stack.pages.get_n_items () > 1;
     }
 
     public void add_tab (Code.PaneSwitcher tab) {
-        stack.add (tab);
-        stack.child_set_property (tab, "title", tab.title);
-        stack.child_set_property (tab, "icon-name", tab.icon_name);
+        var page = stack.add_titled (tab, null, tab.title);
+        page.icon_name = tab.icon_name;
 
         tab.notify["title"].connect (() => {
-            stack.child_set_property (tab, "title", tab.title);
+            page.title = tab.title;
         });
 
         tab.notify["icon-name"].connect (() => {
-            stack.child_set_property (tab, "icon-name", tab.icon_name);
+            page.icon_name = tab.icon_name;
         });
+
+        update_switcher_visibility ();
     }
 
     public void remove_tab (Code.PaneSwitcher tab) {
         stack.remove (tab);
-        switch (stack.get_children ().length ()) {
-            case 0:
-                stack.no_show_all = true;
-                stack.hide ();
-                break;
-            case 1:
-                stack_switcher.no_show_all = true;
-                stack_switcher.hide ();
-                break;
-        }
+        update_switcher_visibility ();
     }
 
     public void notify_cloning_success () {

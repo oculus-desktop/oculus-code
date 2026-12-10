@@ -16,7 +16,12 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
 
     public bool is_focused {
         get {
-            return search_entry.has_focus || replace_entry.has_focus;
+            var window = get_root () as Gtk.Window;
+            var focus = window != null ? window.get_focus () : null;
+            return focus != null && (
+                focus == search_entry || focus.is_ancestor (search_entry) ||
+                focus == replace_entry || focus.is_ancestor (replace_entry)
+            );
         }
     }
 
@@ -67,13 +72,13 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
      * of the search entry.
      **/
     private Gtk.SearchEntry search_entry;
-    private Gtk.SearchEntry replace_entry;
+    private Gtk.Entry replace_entry;
     private Granite.SwitchModelButton cycle_search_button;
     private Gtk.Label search_occurence_count_label;
     private Scratch.Widgets.SourceView? text_view = null;
     private Gtk.TextBuffer? text_buffer = null;
-    private Gtk.SourceSearchContext? search_context;
-    private Gtk.SourceSearchSettings search_settings;
+    private GtkSource.SearchContext? search_context;
+    private GtkSource.SearchSettings search_settings;
     private uint update_search_label_timeout_id = 0;
     private Gtk.Revealer revealer;
 
@@ -114,14 +119,13 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
         this.orientation = HORIZONTAL;
         search_entry = new Gtk.SearchEntry () {
             hexpand = true,
-            placeholder_text = _("Find"),
-            primary_icon_activatable = true,
+            placeholder_text = _("Find")
         };
 
         search_occurence_count_label = new Gtk.Label (_("No Results"));
-        search_occurence_count_label.get_style_context ().add_class (Granite.STYLE_CLASS_SMALL_LABEL);
+        search_occurence_count_label.add_css_class (Granite.CssClass.SMALL);
 
-        var tool_arrow_down = new Gtk.Button.from_icon_name ("go-down-symbolic", SMALL_TOOLBAR) {
+        var tool_arrow_down = new Gtk.Button.from_icon_name ("go-down-symbolic") {
             action_name = ACTION_PREFIX + ACTION_FIND_NEXT,
             tooltip_markup = Granite.markup_accel_tooltip (
                 app_instance.get_accels_for_action (
@@ -132,7 +136,7 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
             )
         };
 
-        var tool_arrow_up = new Gtk.Button.from_icon_name ("go-up-symbolic", SMALL_TOOLBAR) {
+        var tool_arrow_up = new Gtk.Button.from_icon_name ("go-up-symbolic") {
             action_name = ACTION_PREFIX + ACTION_FIND_PREVIOUS,
             tooltip_markup = Granite.markup_accel_tooltip (
                 app_instance.get_accels_for_action (
@@ -154,9 +158,9 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
         var case_sensitive_search_label = new Gtk.Label (_("Case Sensitive"));
 
         var case_sensitive_box = new Gtk.Box (HORIZONTAL, 12);
-        case_sensitive_box.add (case_sensitive_search_label);
-        case_sensitive_box.add (case_sensitive_search_button);
-        case_sensitive_box.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
+        case_sensitive_box.append (case_sensitive_search_label);
+        case_sensitive_box.append (case_sensitive_search_button);
+        case_sensitive_box.add_css_class ("menuitem");
 
         var regex_search_button = new Granite.SwitchModelButton (_("Use Regular Expressions"));
         var whole_word_search_button = new Granite.SwitchModelButton (_("Match Whole Words"));
@@ -165,25 +169,24 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
             margin_top = 3,
             margin_bottom = 3
         };
-        search_option_box.add (cycle_search_button);
-        search_option_box.add (case_sensitive_box);
-        search_option_box.add (whole_word_search_button);
-        search_option_box.add (regex_search_button);
+        search_option_box.append (cycle_search_button);
+        search_option_box.append (case_sensitive_box);
+        search_option_box.append (whole_word_search_button);
+        search_option_box.append (regex_search_button);
 
-        var search_popover = new Gtk.Popover (null) {
+        var search_popover = new Gtk.Popover () {
             child = search_option_box
         };
-        search_popover.show_all ();
 
         var search_buttonbox = new Gtk.Box (HORIZONTAL, 6);
-        search_buttonbox.add (search_occurence_count_label);
-        search_buttonbox.add (new Gtk.Image.from_icon_name ("pan-down-symbolic", SMALL_TOOLBAR));
+        search_buttonbox.append (search_occurence_count_label);
+        search_buttonbox.append (new Gtk.Image.from_icon_name ("pan-down-symbolic"));
 
         var search_menubutton = new Gtk.MenuButton () {
             popover = search_popover,
-            tooltip_text = _("Search Options")
+            tooltip_text = _("Search Options"),
+            child = search_buttonbox
         };
-        search_menubutton.add (search_buttonbox);
 
         var search_box = new Gtk.Box (HORIZONTAL, 0) {
             margin_top = 3,
@@ -191,20 +194,21 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
             margin_bottom = 3,
             margin_start = 6
         };
-        search_box.get_style_context ().add_class (Gtk.STYLE_CLASS_LINKED);
-        search_box.add (search_entry);
-        search_box.add (tool_arrow_down);
-        search_box.add (tool_arrow_up);
-        search_box.add (search_menubutton);
+        search_box.add_css_class ("linked");
+        search_box.append (search_entry);
+        search_box.append (tool_arrow_down);
+        search_box.append (tool_arrow_up);
+        search_box.append (search_menubutton);
 
-        var search_flow_box_child = new Gtk.FlowBoxChild ();
-        search_flow_box_child.can_focus = false;
-        search_flow_box_child.add (search_box);
+        var search_flow_box_child = new Gtk.FlowBoxChild () {
+            can_focus = false,
+            child = search_box
+        };
 
-        replace_entry = new Gtk.SearchEntry () {
+        replace_entry = new Gtk.Entry () {
+            primary_icon_name = "document-edit-symbolic",
             hexpand = true,
-            placeholder_text = _("Replace With"),
-            primary_icon_name = "document-edit-symbolic"
+            placeholder_text = _("Replace With")
         };
 
         var replace_tool_button = new Gtk.Button.with_label (_("Replace")) {
@@ -215,22 +219,23 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
             action_name = ACTION_PREFIX + ACTION_REPLACE_ALL
         };
 
-        var replace_grid = new Gtk.Grid () {
+        var replace_grid = new Gtk.Box (HORIZONTAL, 0) {
             margin_top = 3,
             margin_end = 6,
             margin_bottom = 3,
             margin_start = 3
         };
-        replace_grid.get_style_context ().add_class (Gtk.STYLE_CLASS_LINKED);
-        replace_grid.add (replace_entry);
-        replace_grid.add (replace_tool_button);
-        replace_grid.add (replace_all_tool_button);
+        replace_grid.add_css_class ("linked");
+        replace_grid.append (replace_entry);
+        replace_grid.append (replace_tool_button);
+        replace_grid.append (replace_all_tool_button);
 
-        var replace_flow_box_child = new Gtk.FlowBoxChild ();
-        replace_flow_box_child.can_focus = false;
-        replace_flow_box_child.add (replace_grid);
+        var replace_flow_box_child = new Gtk.FlowBoxChild () {
+            can_focus = false,
+            child = replace_grid
+        };
 
-        search_settings = new Gtk.SourceSearchSettings ();
+        search_settings = new GtkSource.SearchSettings ();
 
         // Bind some application settings
         settings.bind ("case-sensitive-search", case_sensitive_search_button, "active-id", DEFAULT);
@@ -255,8 +260,9 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
             update_search_widgets ();
             this.window.folder_manager_view.clear_badges ();
         });
-        search_entry.notify["is-focus"].connect (() => {
-            if (search_entry.is_focus && text_buffer != null) {
+        var search_focus_controller = new Gtk.EventControllerFocus ();
+        search_focus_controller.enter.connect (() => {
+            if (text_buffer != null) {
                 Idle.add (() => {
                     update_search_widgets ();
                     search_entry.select_region (0, -1);
@@ -264,11 +270,7 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
                 });
             }
         });
-        search_entry.icon_release.connect ((p0, p1) => {
-            if (p0 == Gtk.EntryIconPosition.PRIMARY) {
-                action_find_next ();
-            }
-        });
+        search_entry.add_controller (search_focus_controller);
         search_entry.activate.connect (action_find_next);
         replace_entry.activate.connect (action_replace);
 
@@ -277,16 +279,16 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
             column_spacing = 6,
             max_children_per_line = 2
         };
-        flowbox.get_style_context ().add_class ("search-bar");
-        flowbox.add (search_flow_box_child);
-        flowbox.add (replace_flow_box_child);
+        flowbox.add_css_class ("search-bar");
+        flowbox.append (search_flow_box_child);
+        flowbox.append (replace_flow_box_child);
 
         revealer = new Gtk.Revealer () {
             child = flowbox,
             reveal_child = false
         };
 
-        add (revealer);
+        append (revealer);
         update_search_widgets ();
     }
 
@@ -309,7 +311,7 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
         this.text_view = text_view;
         this.text_buffer = text_view.get_buffer ();
         this.text_buffer.changed.connect (update_search_widgets);
-        search_context = new Gtk.SourceSearchContext ((Gtk.SourceBuffer) text_buffer, search_settings);
+        search_context = new GtkSource.SearchContext ((GtkSource.Buffer) text_buffer, search_settings);
 
         update_search_widgets ();
     }
@@ -324,23 +326,23 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
         text_buffer.get_iter_at_offset (out start_iter, text_buffer.cursor_position);
 
         if (search_for_iter (start_iter, out end_iter)) {
-            search_entry.get_style_context ().remove_class (Gtk.STYLE_CLASS_ERROR);
-            search_entry.primary_icon_name = "edit-find-symbolic";
+            search_entry.remove_css_class ("error");
         } else {
             text_buffer.get_start_iter (out start_iter);
             if (search_for_iter (start_iter, out end_iter)) {
-                search_entry.get_style_context ().remove_class (Gtk.STYLE_CLASS_ERROR);
-                search_entry.primary_icon_name = "edit-find-symbolic";
+                search_entry.remove_css_class ("error");
             } else {
                 debug ("Not found: \"%s\"", search_entry.text);
                 start_iter.set_offset (-1);
                 text_buffer.select_range (start_iter, start_iter);
-                search_entry.get_style_context ().add_class (Gtk.STYLE_CLASS_ERROR);
-                search_entry.primary_icon_name = "dialog-error-symbolic";
+                search_entry.add_css_class ("error");
+                update_search_widgets ();
                 return false;
             }
         }
 
+        // The selection moved to the match, so the "n of m" label and the arrows must follow
+        update_search_widgets ();
         return true;
     }
 
@@ -588,17 +590,12 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
             }
 
             // Update appearance of search entry
-            var ctx = search_entry.get_style_context ();
-
             if (search_entry.text != "" && count_of_search == 0) {
-                ctx.add_class (Gtk.STYLE_CLASS_ERROR);
-                search_entry.primary_icon_name = "dialog-error-symbolic";
-            } else if (ctx.has_class (Gtk.STYLE_CLASS_ERROR)) {
-                ctx.remove_class (Gtk.STYLE_CLASS_ERROR);
-                search_entry.primary_icon_name = "edit-find-symbolic";
+                search_entry.add_css_class ("error");
+            } else if (search_entry.has_css_class ("error")) {
+                search_entry.remove_css_class ("error");
             }
 
-            search_entry.primary_icon_sensitive = !ctx.has_class (Gtk.STYLE_CLASS_ERROR);
             return Source.REMOVE;
         });
     }

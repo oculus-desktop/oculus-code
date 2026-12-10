@@ -20,42 +20,26 @@
  */
 
 public class Scratch.Plugins.Completion : Peas.ExtensionBase, Scratch.Services.ActivatablePlugin {
-    public const uint INTERACTIVE_DELAY = 500;
-
     public Object object { owned get; set construct; }
 
-    private List<Gtk.SourceView> text_view_list = new List<Gtk.SourceView> ();
-    private Gtk.EventControllerKey key_controller;
-    public Gtk.SourceView? current_view {get; private set;}
+    // GtkSourceView 5 has no way to list a completion's providers, so the one added to each view is kept here
+    private Gee.HashMap<GtkSource.View, GtkSource.CompletionWords> providers =
+        new Gee.HashMap<GtkSource.View, GtkSource.CompletionWords> ();
+    public GtkSource.View? current_view {get; private set;}
     public Scratch.Services.Document current_document {get; private set;}
 
-    private MainWindow main_window;
     private Scratch.Services.Interface plugins;
-
-    private const uint [] ACTIVATE_KEYS = {
-        Gdk.Key.Return,
-        Gdk.Key.KP_Enter,
-        Gdk.Key.ISO_Enter,
-        Gdk.Key.Tab,
-        Gdk.Key.KP_Tab,
-        Gdk.Key.ISO_Left_Tab,
-    };
-
-    private const uint REFRESH_SHORTCUT = Gdk.Key.bar; //"|" in combination with <Ctrl> will cause refresh
-
-    private uint timeout_id = 0;
 
     public void activate () {
         plugins = (Scratch.Services.Interface) object;
-        plugins.hook_window.connect ((w) => {
-            this.main_window = w;
-        });
-
         plugins.hook_document.connect (on_new_source_view);
     }
 
     public void deactivate () {
-        text_view_list.@foreach (cleanup);
+        plugins.hook_document.disconnect (on_new_source_view);
+        foreach (var view in providers.keys.to_array ()) {
+            cleanup (view);
+        }
     }
 
     public void update_state () {
@@ -64,11 +48,9 @@ public class Scratch.Plugins.Completion : Peas.ExtensionBase, Scratch.Services.A
 
     public void on_new_source_view (Scratch.Services.Document doc) {
         if (current_view != null) {
-            if (current_view == doc.source_view)
+            if (current_view == doc.source_view) {
                 return;
-
-            if (timeout_id > 0)
-                GLib.Source.remove (timeout_id);
+            }
 
             cleanup (current_view);
         }
@@ -76,40 +58,25 @@ public class Scratch.Plugins.Completion : Peas.ExtensionBase, Scratch.Services.A
         current_document = doc;
         current_view = doc.source_view;
 
-        if (text_view_list.find (current_view) == null)
-            text_view_list.append (current_view);
-
-        var comp_provider = new Gtk.SourceCompletionWords (
-            provider_name_from_document (doc),
-            null
-        );
+        var comp_provider = new GtkSource.CompletionWords (provider_name_from_document (doc));
         comp_provider.register (current_view.buffer);
-
-        try {
-            current_view.completion.add_provider (comp_provider);
-            current_view.completion.show_headers = true;
-            current_view.completion.show_icons = true;
-        } catch (Error e) {
-            warning (e.message);
-        }
+        current_view.completion.add_provider (comp_provider);
+        current_view.completion.show_icons = true;
+        providers[current_view] = comp_provider;
     }
 
     private string provider_name_from_document (Scratch.Services.Document doc) {
         return _("%s - Word Completion").printf (doc.get_basename ());
     }
 
-    private void cleanup (Gtk.SourceView view) {
-        current_view.completion.get_providers ().foreach ((p) => {
-            try {
-                /* Only remove provider added by this plug in */
-                if (p.get_name () == provider_name_from_document (current_document)) {
-                    debug ("removing provider %s", p.get_name ());
-                    current_view.completion.remove_provider (p);
-                }
-            } catch (Error e) {
-                warning (e.message);
-            }
-        });
+    private void cleanup (GtkSource.View view) {
+        GtkSource.CompletionWords provider;
+        if (providers.unset (view, out provider)) {
+            /* Only remove the provider added by this plug in */
+            debug ("removing provider %s", provider.get_title ());
+            provider.unregister (view.buffer);
+            view.completion.remove_provider (provider);
+        }
     }
 }
 

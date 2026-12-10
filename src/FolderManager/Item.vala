@@ -39,9 +39,10 @@ namespace Scratch.FolderManager {
             tooltip = Scratch.Utils.replace_home_with_tilde (file.path);
 
             notify["activatable-tooltip"].connect (() => {
-                tooltip = ("%s\n" + Granite.TOOLTIP_SECONDARY_TEXT_MARKUP).printf (
+                // Granite 7's markup contains a literal "%" (alpha="75%"), so it cannot go through printf
+                tooltip = "%s\n%s".printf (
                     Scratch.Utils.replace_home_with_tilde (file.path),
-                    activatable_tooltip
+                    Granite.TOOLTIP_SECONDARY_TEXT_MARKUP.replace ("%s", activatable_tooltip)
                 );
             });
         }

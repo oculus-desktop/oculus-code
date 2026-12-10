@@ -17,7 +17,7 @@ install_data([
   'styles/elementary-dark.xml',
   'styles/elementary-light.xml',
   'styles/elementary-highcontrast-light.xml',
-], install_dir: get_option('datadir') / 'gtksourceview-4' / 'styles')
+], install_dir: get_option('datadir') / 'gtksourceview-5' / 'styles')
 
 install_data([
   'fonts/BuilderBlocks.ttf',
@@ -93,4 +93,4 @@ install_man(
 install_data([
   'language-specs/zig.lang',
   'language-specs/just.lang',
-], install_dir: get_option('datadir') / 'gtksourceview-4' / 'language-specs')
+], install_dir: get_option('datadir') / 'gtksourceview-5' / 'language-specs')

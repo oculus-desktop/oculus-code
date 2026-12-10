@@ -57,7 +57,7 @@ public class Scratch.Dialogs.CloneRepositoryDialog : Granite.MessageDialog {
 
         var cancel_button = add_button (_("Cancel"), Gtk.ResponseType.CANCEL);
         clone_button = (Gtk.Button)add_button (_("Clone Repository"), Gtk.ResponseType.APPLY);
-        set_default (clone_button);
+        set_default_widget (clone_button);
 
         try {
             name_regex = new Regex (NAME_REGEX, OPTIMIZE, ANCHORED | NOTEMPTY);
@@ -80,33 +80,32 @@ public class Scratch.Dialogs.CloneRepositoryDialog : Granite.MessageDialog {
         };
 
         var folder_chooser_button_child = new Gtk.Box (HORIZONTAL, 6);
-        folder_chooser_button_child.add (projects_folder_label);
-        folder_chooser_button_child.add (
-            new Gtk.Image.from_icon_name ("folder-open-symbolic", BUTTON)
+        folder_chooser_button_child.append (projects_folder_label);
+        folder_chooser_button_child.append (
+            new Gtk.Image.from_icon_name ("folder-open-symbolic")
         );
 
         var folder_chooser_button = new Gtk.Button () {
             child = folder_chooser_button_child
         };
         folder_chooser_button.clicked.connect (() => {
-            var chooser = new Gtk.FileChooserNative (
-                _("Select folder where the cloned repository will be created"),
-                this.transient_for,
-                SELECT_FOLDER,
-                _("Select"),
-                _("Cancel")
-            );
-            chooser.set_current_folder (projects_folder_label.label);
-            chooser.response.connect ((res) => {
-                if (res == Gtk.ResponseType.ACCEPT) {
-                    projects_folder_label.label = chooser.get_filename ();
-                    update_can_clone ();
+            var chooser = new Gtk.FileDialog () {
+                title = _("Select folder where the cloned repository will be created"),
+                accept_label = _("Select"),
+                initial_folder = File.new_for_path (projects_folder_label.label)
+            };
+            chooser.select_folder.begin (this, null, (obj, res) => {
+                try {
+                    var folder = chooser.select_folder.end (res);
+                    if (folder != null && folder.get_path () != null) {
+                        projects_folder_label.label = folder.get_path ();
+                        update_can_clone ();
+                    }
+                } catch (Error e) {
+                    // Cancelled or dismissed
+                    debug ("Folder selection: %s", e.message);
                 }
-
-                chooser.destroy ();
             });
-            chooser.show ();
-
         });
 
         local_project_name_entry = new Granite.ValidatedEntry () {
@@ -115,9 +114,9 @@ public class Scratch.Dialogs.CloneRepositoryDialog : Granite.MessageDialog {
         local_project_name_entry.changed.connect (validate_local_name);
 
         var content_box = new Gtk.Box (VERTICAL, 0);
-        content_box.add (new CloneEntry (_("Repository URL"), remote_repository_uri_entry));
-        content_box.add (new CloneEntry (_("Location"), folder_chooser_button));
-        content_box.add (new CloneEntry (_("Name of Clone"), local_project_name_entry));
+        content_box.append (new CloneEntry (_("Repository URL"), remote_repository_uri_entry));
+        content_box.append (new CloneEntry (_("Location"), folder_chooser_button));
+        content_box.append (new CloneEntry (_("Name of Clone"), local_project_name_entry));
 
         var cloning_label = new Granite.HeaderLabel (_("Cloning in progress"));
         spinner = new Gtk.Spinner ();
@@ -126,20 +125,21 @@ public class Scratch.Dialogs.CloneRepositoryDialog : Granite.MessageDialog {
             valign = CENTER,
             halign = CENTER
         };
-        cloning_box.add (cloning_label);
-        cloning_box.add (spinner);
+        cloning_box.append (cloning_label);
+        cloning_box.append (spinner);
 
-        stack = new Gtk.Stack ();
+        stack = new Gtk.Stack () {
+            margin_top = 12 // Granite 7's custom_bin adds no spacing of its own
+        };
         stack.add_named (content_box, "entries");
         stack.add_named (cloning_box, "cloning");
         stack.visible_child_name = "entries";
 
-        custom_bin.add (stack);
-        custom_bin.show_all ();
+        custom_bin.append (stack);
 
         bind_property ("can-clone", clone_button, "sensitive", DEFAULT | SYNC_CREATE);
-        spinner.bind_property ("active", clone_button, "visible", INVERT_BOOLEAN);
-        spinner.bind_property ("active", cancel_button, "visible", INVERT_BOOLEAN);
+        spinner.bind_property ("spinning", clone_button, "visible", INVERT_BOOLEAN);
+        spinner.bind_property ("spinning", cancel_button, "visible", INVERT_BOOLEAN);
         can_clone = false;
 
         // Focus cancel button so that entry placeholder text shows
@@ -246,8 +246,8 @@ public class Scratch.Dialogs.CloneRepositoryDialog : Granite.MessageDialog {
                 mnemonic_widget = entry
             };
 
-            add (label);
-            add (entry);
+            append (label);
+            append (entry);
         }
 
         construct {

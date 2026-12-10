@@ -41,7 +41,7 @@ namespace Scratch.Services {
         public unowned SimpleActionGroup actions { get; set construct; }
 
         // The TabPage that this document is a child of
-        public unowned Hdy.TabPage tab { get; private set; }
+        public unowned Adw.TabPage tab { get; private set; }
 
         public bool is_file_temporary {
             get {
@@ -55,7 +55,7 @@ namespace Scratch.Services {
             }
         }
 
-        private Gtk.SourceFile source_file;
+        private GtkSource.File source_file;
         public GLib.File file {
             get {
                 return source_file.location;
@@ -171,7 +171,7 @@ namespace Scratch.Services {
         private Scratch.Services.SymbolOutline? outline = null;
         private Scratch.Widgets.DocumentView doc_view {
             get {
-                return ((MainWindow) get_toplevel ()).document_view;
+                return ((MainWindow) get_root ()).document_view;
             }
         }
 
@@ -181,8 +181,9 @@ namespace Scratch.Services {
         private bool completion_shown = false;
 
         private Gtk.ScrolledWindow scroll;
-        private Gtk.SourceMap source_map;
+        private GtkSource.Map source_map;
         private Gtk.Paned outline_widget_pane;
+        private Gtk.Box source_box;
 
         private GLib.Cancellable save_cancellable;
         private GLib.Cancellable load_cancellable;
@@ -228,37 +229,44 @@ namespace Scratch.Services {
             main_stack = new Gtk.Stack ();
             source_view = new Scratch.Widgets.SourceView ();
 
-            scroll = new Gtk.ScrolledWindow (null, null) {
+            scroll = new Gtk.ScrolledWindow () {
                 hexpand = true,
                 vexpand = true,
                 child = source_view
             };
 
-            scroll_controller = new Gtk.EventControllerScroll (scroll, VERTICAL) {
+            scroll_controller = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL) {
                 propagation_phase = CAPTURE
             };
+            scroll.add_controller (scroll_controller);
             scroll_controller.scroll.connect ((dx, dy) => {
-                Gdk.ModifierType state;
-                Gtk.get_current_event_state (out state);
+                var state = scroll_controller.get_current_event_state ();
                 if (Gdk.ModifierType.CONTROL_MASK in state) {
                     total_delta += dy;
                     if (total_delta < -SCROLL_THRESHOLD) {
-                        get_action_group (MainWindow.ACTION_GROUP).activate_action (MainWindow.ACTION_ZOOM_IN, null);
+                        activate_action (MainWindow.ACTION_PREFIX + MainWindow.ACTION_ZOOM_IN, null);
                         total_delta = 0.0;
                     } else if (total_delta > SCROLL_THRESHOLD) {
-                        get_action_group (MainWindow.ACTION_GROUP).activate_action (MainWindow.ACTION_ZOOM_OUT, null);
+                        activate_action (MainWindow.ACTION_PREFIX + MainWindow.ACTION_ZOOM_OUT, null);
                         total_delta = 0.0;
                     }
 
-                    return;
+                    return true;
                 }
 
-                Gtk.propagate_event (scroll, Gtk.get_current_event ());
+                return false; // Let the scrolled window scroll as normal
             });
 
-            source_file = new Gtk.SourceFile ();
-            source_map = new Gtk.SourceMap ();
-            outline_widget_pane = new Gtk.Paned (Gtk.Orientation.HORIZONTAL);
+            source_file = new GtkSource.File ();
+            source_map = new GtkSource.Map ();
+            outline_widget_pane = new Gtk.Paned (Gtk.Orientation.HORIZONTAL) {
+                hexpand = true,
+                vexpand = true,
+                resize_start_child = true,
+                shrink_start_child = false,
+                resize_end_child = false,
+                shrink_end_child = false
+            };
 
             if (builder_blocks_font != null && builder_font_map != null) {
                 source_map.set_font_map (builder_font_map);
@@ -272,29 +280,26 @@ namespace Scratch.Services {
             settings.changed["show-mini-map"].connect (set_minimap);
             settings.changed["strip-trailing-on-save"].connect (set_strip_trailing_whitespace);
 
-            var source_grid = new Gtk.Grid () {
-                orientation = Gtk.Orientation.HORIZONTAL,
-                column_homogeneous = false
-            };
-            source_grid.add (scroll);
-            source_grid.add (source_map);
-            outline_widget_pane.pack1 (source_grid, true, false);
+            source_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+            source_box.append (scroll);
+            source_box.append (source_map);
+            outline_widget_pane.start_child = source_box;
 
-            var doc_grid = new Gtk.Grid ();
-            doc_grid.orientation = Gtk.Orientation.VERTICAL;
-            doc_grid.add (outline_widget_pane);
-            doc_grid.show_all ();
+            var doc_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            doc_box.append (outline_widget_pane);
 
-            main_stack.add_named (doc_grid, "content");
+            main_stack.add_named (doc_box, "content");
 
             this.source_view.buffer.create_tag ("highlight_search_all", "background", "yellow", null);
 
-            this.source_view.notify["is-focus"].connect (() => {
+            var focus_controller = new Gtk.EventControllerFocus ();
+            source_view.add_controller (focus_controller);
+            focus_controller.notify["is-focus"].connect (() => {
                 if (locked) {
                     return;
                 }
 
-                if (source_view.is_focus) {
+                if (focus_controller.is_focus) {
                     if (!is_file_temporary) {
                         check_undoable_actions ();
                         check_file_status.begin ();
@@ -336,19 +341,20 @@ namespace Scratch.Services {
                 completion_shown = false;
             });
 
-            source_view.enter_notify_event.connect (() => {
+            var motion_controller = new Gtk.EventControllerMotion ();
+            motion_controller.enter.connect (() => {
                 if (!source_view.has_focus) {
                     source_view.grab_focus ();
                 }
             });
+            source_view.add_controller (motion_controller);
 
             loaded = file == null;
 
-            add (main_stack);
-            this.show_all ();
+            append (main_stack);
         }
 
-        public void init_tab (Hdy.TabPage tab) {
+        public void init_tab (Adw.TabPage tab) {
             this.tab = tab;
             tab.notify["loading"].connect (on_tab_loading_change);
 
@@ -425,14 +431,18 @@ namespace Scratch.Services {
             )) {
                 var title = _("%s Is Not a Text File").printf (get_basename ());
                 var description = _("Code will not load this type of file.");
-                var alert_view = new Granite.Widgets.AlertView (title, description, "dialog-warning");
-                alert_view.show_action (_("Load Anyway"));
-                alert_view.show_all ();
+                var alert_view = new Granite.Placeholder (title) {
+                    description = description,
+                    icon = new ThemedIcon ("dialog-warning")
+                };
+                var load_button = alert_view.append_button (
+                    new ThemedIcon ("document-open"), _("Load Anyway"), _("Load the file as text regardless of its type")
+                );
                 main_stack.add_named (alert_view, "load_alert");
                 main_stack.set_visible_child (alert_view);
-                alert_view.action_activated.connect (() => {
+                load_button.clicked.connect (() => {
                     open.begin (true);
-                    alert_view.destroy ();
+                    main_stack.remove (alert_view);
                 });
 
                 loading = false;
@@ -443,18 +453,22 @@ namespace Scratch.Services {
                 MainContext.@default ().iteration (false);
             }
 
-            var buffer = new Gtk.SourceBuffer (null); /* Faster to load into a separate buffer */
+            var buffer = new GtkSource.Buffer (null); /* Faster to load into a separate buffer */
 
             load_timout_id = Timeout.add_seconds_full (GLib.Priority.HIGH, 5, () => {
                 if (load_cancellable != null && !load_cancellable.is_cancelled ()) {
                     var title = _("Loading File “%s” Is Taking a Long Time").printf (get_basename ());
                     var description = _("Please wait while Code is loading the file.");
-                    var alert_view = new Granite.Widgets.AlertView (title, description, "dialog-information");
-                    alert_view.show_action (_("Cancel Loading"));
-                    alert_view.show_all ();
+                    var alert_view = new Granite.Placeholder (title) {
+                        description = description,
+                        icon = new ThemedIcon ("dialog-information")
+                    };
+                    var cancel_button = alert_view.append_button (
+                        new ThemedIcon ("process-stop"), _("Cancel Loading"), _("Stop loading the file")
+                    );
                     main_stack.add_named (alert_view, "wait_alert");
                     main_stack.set_visible_child (alert_view);
-                    alert_view.action_activated.connect (() => {
+                    cancel_button.clicked.connect (() => {
                         load_cancellable.cancel ();
                         doc_closed ();
                     });
@@ -468,13 +482,13 @@ namespace Scratch.Services {
             });
 
             try {
-                var source_file_loader = new Gtk.SourceFileLoader (buffer, source_file);
+                var source_file_loader = new GtkSource.FileLoader (buffer, source_file);
                 yield source_file_loader.load_async (GLib.Priority.LOW, load_cancellable, null);
-                var source_buffer = source_view.buffer as Gtk.SourceBuffer;
+                var source_buffer = source_view.buffer as GtkSource.Buffer;
                 if (source_buffer != null) {
-                    source_buffer.begin_not_undoable_action ();
+                    source_buffer.begin_irreversible_action ();
                     source_buffer.text = buffer.text;
-                    source_buffer.end_not_undoable_action ();
+                    source_buffer.end_irreversible_action ();
                 } else {
                     source_view.buffer.text = buffer.text;
                 }
@@ -516,7 +530,7 @@ namespace Scratch.Services {
         }
 
         private async bool ask_save_changes () {
-            var parent_window = source_view.get_toplevel () as Gtk.Window;
+            var parent_window = source_view.get_root () as Gtk.Window;
             var dialog = new Granite.MessageDialog (
                 _("Save changes to “%s” before closing?").printf (this.get_basename ()),
                 _("If you don't save, changes will be permanently lost."),
@@ -528,7 +542,7 @@ namespace Scratch.Services {
             dialog.transient_for = parent_window;
 
             var no_save_button = (Gtk.Button) dialog.add_button (_("Close Without Saving"), Gtk.ResponseType.NO);
-            no_save_button.get_style_context ().add_class (Gtk.STYLE_CLASS_DESTRUCTIVE_ACTION);
+            no_save_button.add_css_class ("destructive-action");
 
             dialog.add_button (_("Cancel"), Gtk.ResponseType.CANCEL);
             dialog.add_button (_("Save"), Gtk.ResponseType.YES);
@@ -672,7 +686,7 @@ namespace Scratch.Services {
 
             save_cancellable.cancel ();
             save_cancellable = new GLib.Cancellable ();
-            var source_file_saver = new Gtk.SourceFileSaver ((Gtk.SourceBuffer) source_view.buffer, source_file);
+            var source_file_saver = new GtkSource.FileSaver ((GtkSource.Buffer) source_view.buffer, source_file);
             var success = false;
             var error = "";
             try {
@@ -726,25 +740,34 @@ namespace Scratch.Services {
                 return false;
             }
 
-            var all_files_filter = new Gtk.FileFilter ();
-            all_files_filter.set_filter_name (_("All files"));
+            var all_files_filter = new Gtk.FileFilter () {
+                name = _("All files")
+            };
             all_files_filter.add_pattern ("*");
 
-            var text_files_filter = new Gtk.FileFilter ();
-            text_files_filter.set_filter_name (_("Text files"));
+            var text_files_filter = new Gtk.FileFilter () {
+                name = _("Text files")
+            };
             text_files_filter.add_mime_type ("text/*");
 
             var file_chooser = new Gtk.FileChooserNative (
                 _("Save File"),
-                (Gtk.Window) this.get_toplevel (),
+                (Gtk.Window) this.get_root (),
                 Gtk.FileChooserAction.SAVE,
                 _("Save"),
                 _("Cancel")
             );
             file_chooser.add_filter (all_files_filter);
             file_chooser.add_filter (text_files_filter);
-            file_chooser.do_overwrite_confirmation = true;
-            file_chooser.set_current_folder_uri (Utils.last_path ?? GLib.Environment.get_home_dir ());
+            try {
+                file_chooser.set_current_folder (
+                    Utils.last_path != null ?
+                        File.new_for_uri (Utils.last_path) :
+                        File.new_for_path (GLib.Environment.get_home_dir ())
+                );
+            } catch (Error e) {
+                warning ("Cannot set save location: %s", e.message);
+            }
 
             var success = false;
             var current_file = file.dup ();
@@ -752,7 +775,7 @@ namespace Scratch.Services {
 
             file_chooser.response.connect ((res) => {
                 if (res == Gtk.ResponseType.ACCEPT) {
-                    file = File.new_for_uri (file_chooser.get_uri ());
+                    file = file_chooser.get_file ();
                     // Update last visited path
                     Utils.last_path = Path.get_dirname (file_chooser.get_file ().get_uri ());
                     success = true;
@@ -805,7 +828,6 @@ namespace Scratch.Services {
                 scroll.vscrollbar_policy = Gtk.PolicyType.EXTERNAL;
             } else {
                 source_map.hide ();
-                source_map.no_show_all = true;
                 scroll.vscrollbar_policy = Gtk.PolicyType.AUTOMATIC;
             }
         }
@@ -860,13 +882,13 @@ namespace Scratch.Services {
         // SourceView related functions
         // Undo
         public void undo () {
-            this.source_view.undo ();
+            ((GtkSource.Buffer) this.source_view.buffer).undo ();
             check_undoable_actions ();
         }
 
         // Redo
         public void redo () {
-            this.source_view.redo ();
+            ((GtkSource.Buffer) this.source_view.buffer).redo ();
             check_undoable_actions ();
         }
 
@@ -913,7 +935,7 @@ namespace Scratch.Services {
 
         // Get language name
         public string get_language_name () {
-            var source_buffer = (Gtk.SourceBuffer) source_view.buffer;
+            var source_buffer = (GtkSource.Buffer) source_view.buffer;
             var lang = source_buffer.language;
             if (lang != null) {
                 return lang.name;
@@ -924,7 +946,7 @@ namespace Scratch.Services {
 
         // Get language id
         public string get_language_id () {
-            var source_buffer = (Gtk.SourceBuffer) source_view.buffer;
+            var source_buffer = (GtkSource.Buffer) source_view.buffer;
             var lang = source_buffer.language;
             if (lang != null) {
                 return lang.id;
@@ -947,16 +969,21 @@ namespace Scratch.Services {
             } else {
                 description = _("The file may be corrupt or may not be a text file");
             }
-            var alert_view = new Granite.Widgets.AlertView (title, description, "dialog-error");
+            var alert_view = new Granite.Placeholder (title) {
+                description = description,
+                icon = new ThemedIcon ("dialog-error")
+            };
             // Lack of read permission results in empty content string. Do not give option to open
             // in new document in that case.
             if (invalid_content != "") {
-                alert_view.show_action (_("Show Anyway"));
-                alert_view.action_activated.connect (() => {
+                var show_button = alert_view.append_button (
+                    new ThemedIcon ("document-open"), _("Show Anyway"), _("Show the content in a new document")
+                );
+                show_button.clicked.connect (() => {
                     main_stack.set_visible_child_name ("content");
                     Idle.add (() => {
-                        var clipboard = Gtk.Clipboard.get_for_display (get_display (), Gdk.SELECTION_CLIPBOARD);
-                        clipboard.set_text (invalid_content, -1);
+                        var clipboard = get_clipboard ();
+                        clipboard.set_text (invalid_content);
                         var clipboard_action = Utils.action_from_group (MainWindow.ACTION_NEW_FROM_CLIPBOARD, actions);
                         clipboard_action.set_enabled (true);
                         clipboard_action.activate (null);
@@ -969,7 +996,6 @@ namespace Scratch.Services {
                 });
             }
 
-            alert_view.show_all ();
             main_stack.add_named (alert_view, "error_alert");
             main_stack.set_visible_child (alert_view);
         }
@@ -1009,8 +1035,8 @@ namespace Scratch.Services {
                     // If user selects to continue regardless then no further
                     // check made for this document
                     // External changes will be overwritten on next (auto) save
-                    var new_buffer = new Gtk.SourceBuffer (null);
-                    var source_file_loader = new Gtk.SourceFileLoader (
+                    var new_buffer = new GtkSource.Buffer (null);
+                    var source_file_loader = new GtkSource.FileLoader (
                         new_buffer,
                         source_file
                     );
@@ -1086,7 +1112,7 @@ namespace Scratch.Services {
             dialog.add_button (_("Ignore"), Gtk.ResponseType.REJECT);
 
             var saveas_button = (Gtk.Button) dialog.add_button (_("Save Duplicate…"), Gtk.ResponseType.ACCEPT);
-            saveas_button.get_style_context ().add_class (Gtk.STYLE_CLASS_SUGGESTED_ACTION);
+            saveas_button.add_css_class ("suggested-action");
 
             if (error_text != "") {
                 dialog.show_error_details (error_text);
@@ -1137,13 +1163,13 @@ namespace Scratch.Services {
             dialog.add_button (_("Continue"), Gtk.ResponseType.REJECT);
 
             var reload_button = (Gtk.Button) (dialog.add_button (_("Reload"), 0));
-            reload_button.get_style_context ().add_class (Gtk.STYLE_CLASS_DESTRUCTIVE_ACTION);
+            reload_button.add_css_class ("destructive-action");
 
             var overwrite_button = (Gtk.Button) (dialog.add_button (_("Overwrite"), 1));
-            overwrite_button.get_style_context ().add_class (Gtk.STYLE_CLASS_DESTRUCTIVE_ACTION);
+            overwrite_button.add_css_class ("destructive-action");
 
             var saveas_button = (Gtk.Button) (dialog.add_button (_("Save Document elsewhere"), Gtk.ResponseType.ACCEPT));
-            saveas_button.get_style_context ().add_class (Gtk.STYLE_CLASS_SUGGESTED_ACTION);
+            saveas_button.add_css_class ("suggested-action");
 
             dialog.response.connect ((id) => {
                 dialog.destroy ();
@@ -1193,7 +1219,7 @@ namespace Scratch.Services {
         }
         // Set Undo/Redo action sensitive property
         public void check_undoable_actions () {
-            var source_buffer = (Gtk.SourceBuffer) source_view.buffer;
+            var source_buffer = (GtkSource.Buffer) source_view.buffer;
             Utils.action_from_group (MainWindow.ACTION_UNDO, actions).set_enabled (source_buffer.can_undo);
             Utils.action_from_group (MainWindow.ACTION_REDO, actions).set_enabled (source_buffer.can_redo);
             Utils.action_from_group (MainWindow.ACTION_REVERT, actions).set_enabled (
@@ -1330,7 +1356,7 @@ namespace Scratch.Services {
                 }
 
                 if (outline != null) {
-                    outline_widget_pane.pack2 (outline.get_widget (), false, false);
+                    outline_widget_pane.end_child = outline.get_widget ();
                     Idle.add (() => {
                         set_outline_width (doc_view.outline_width);
                         outline_widget_pane.notify["position"].connect (sync_outline_width);
@@ -1343,13 +1369,13 @@ namespace Scratch.Services {
                 }
             } else if (!show && outline != null) {
                outline_widget_pane.notify["position"].disconnect (sync_outline_width);
-               outline_widget_pane.get_child2 ().destroy ();
+               outline_widget_pane.end_child = null;
                outline = null;
             }
         }
 
         private void sync_outline_width () {
-            var width = outline_widget_pane.get_allocated_width () - outline_widget_pane.position;
+            var width = outline_widget_pane.get_width () - outline_widget_pane.position;
             if (width != doc_view.outline_width) {
                doc_view.outline_width = width;
             }
@@ -1357,7 +1383,7 @@ namespace Scratch.Services {
 
         public void set_outline_width (int width) {
             if (outline != null) {
-               var aw = outline_widget_pane.get_allocated_width ();
+               var aw = outline_widget_pane.get_width ();
                outline_widget_pane.position = (aw - width);
             }
         }
@@ -1387,7 +1413,7 @@ namespace Scratch.Services {
                 return;
             }
 
-            var source_buffer = (Gtk.SourceBuffer)source_view.buffer;
+            var source_buffer = (GtkSource.Buffer)source_view.buffer;
             Gtk.TextIter iter;
 
             var cursor_pos = source_buffer.cursor_position;
@@ -1431,9 +1457,9 @@ namespace Scratch.Services {
                         continue;
                     }
 
-                    source_buffer.begin_not_undoable_action ();
+                    source_buffer.begin_irreversible_action ();
                     source_buffer.@delete (ref start_delete, ref end_delete);
-                    source_buffer.end_not_undoable_action ();
+                    source_buffer.end_irreversible_action ();
                 }
             }
 

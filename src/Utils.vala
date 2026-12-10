@@ -262,11 +262,7 @@ namespace Scratch.Utils {
         if (scratch_app.is_running_in_flatpak || app_id == "") {
             var uri = Uri.join (UriFlags.NONE, "file", null, null, -1, path, null, null);
 
-            try {
-                Gtk.show_uri_on_window (scratch_app.get_active_window (), uri, Gdk.CURRENT_TIME);
-            } catch (Error e) {
-                warning ("Error showing uri %s, %s", uri, e.message);
-            }
+            Gtk.show_uri (scratch_app.get_active_window (), uri, Gdk.CURRENT_TIME);
         } else {
             var app_info = new GLib.DesktopAppInfo (app_id);
             var file = GLib.File.new_for_path (path);

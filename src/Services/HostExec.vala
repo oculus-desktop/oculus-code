@@ -123,7 +123,7 @@ public class Scratch.Services.HostExec : Object {
         }
 
         // VTE_VERSION makes the host's /etc/profile.d/vte.sh report the working directory (OSC 7)
-        var vte_version = "VTE_VERSION=%u".printf (Vte.get_minor_version () * 100 + Vte.get_micro_version ());
+        var vte_version = "VTE_VERSION=7600";
         return wrap (
             { "sh", "-c", "exec \"$(getent passwd \"$(id -u)\" | cut -d: -f7)\"" },
             directory,

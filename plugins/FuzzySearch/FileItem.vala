@@ -16,8 +16,8 @@ public class FileItem : Gtk.ListBoxRow {
     }
 
     public FileItem (SearchResult res, bool should_distinguish_project = false) {
-        this.get_style_context ().add_class ("fuzzy-item");
-        this.get_style_context ().add_class ("flat");
+        add_css_class ("fuzzy-item");
+        add_css_class ("flat");
 
         result = res;
         Icon icon;
@@ -28,8 +28,8 @@ public class FileItem : Gtk.ListBoxRow {
             halign = START,
             ellipsize = MIDDLE
         };
-        path_label.get_style_context ().add_class (Gtk.STYLE_CLASS_DIM_LABEL);
-        path_label.get_style_context ().add_class (Granite.STYLE_CLASS_SMALL_LABEL);
+        path_label.add_css_class (Granite.CssClass.DIM);
+        path_label.add_css_class (Granite.CssClass.SMALL);
 
         var filename_label = new Gtk.Label (Path.get_basename (result.relative_path));
         filename_label.halign = Gtk.Align.START;
@@ -42,18 +42,20 @@ public class FileItem : Gtk.ListBoxRow {
             icon = ContentType.get_icon ("text/plain");
         }
 
-        var image = new Gtk.Image.from_gicon (icon, Gtk.IconSize.DND);
-        image.get_style_context ().add_class ("fuzzy-file-icon");
+        var image = new Gtk.Image.from_gicon (icon) {
+            pixel_size = 32
+        };
+        image.add_css_class ("fuzzy-file-icon");
 
-        path_box.add (filename_label);
-        path_box.add (path_label);
+        path_box.append (filename_label);
+        path_box.append (path_label);
 
         var container_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 1) {
             valign = Gtk.Align.CENTER
         };
 
-        container_box.add (image);
-        container_box.add (path_box);
+        container_box.append (image);
+        container_box.append (path_box);
 
         this.child = container_box;
     }

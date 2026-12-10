@@ -24,10 +24,10 @@ public class Code.Terminal : Gtk.Box {
     private const string TERMINAL_PALETTE_KEY = "palette";
     private const string GNOME_BELL_KEY = "audible-bell";
 
-    public Vte.Terminal terminal { get; construct; }
+    public GhosttyGtk.Terminal terminal { get; construct; }
     private Gtk.EventControllerKey key_controller;
     private Gtk.EventControllerScroll scroll_controller;
-    private Gtk.GestureMultiPress button_controller;
+    private Gtk.GestureClick button_controller;
     private Settings? terminal_settings = null;
     private Settings? gnome_interface_settings = null;
     private Settings? gnome_wm_settings = null;
@@ -35,24 +35,28 @@ public class Code.Terminal : Gtk.Box {
     public SimpleActionGroup actions { get; construct; }
 
     private GLib.Pid child_pid;
-    private Gtk.Clipboard current_clipboard;
+    private Gdk.Clipboard current_clipboard;
     private double total_delta_y = 0;
     private Menu menu_model;
+    private Gtk.PopoverMenu context_menu;
 
     private Scratch.Application application;
 
     construct {
         application = (Scratch.Application) (GLib.Application.get_default ());
-        terminal = new Vte.Terminal () {
+        // The cursor blink follows the system (gtk-cursor-blink) in libghostty-gtk
+        terminal = new GhosttyGtk.Terminal () {
             hexpand = true,
             vexpand = true,
             scroll_unit_is_pixels = true,
-            scrollback_lines = -1,
-            cursor_blink_mode = SYSTEM  // There is no Terminal setting so follow Gnome
+            enable_fallback_scrolling = false,
+            scrollback_lines = 100000
         };
 
-        var scrolled_window = new Gtk.ScrolledWindow (null, terminal.get_vadjustment ());
-        scrolled_window.add (terminal);
+        var scrolled_window = new Gtk.ScrolledWindow () {
+            vadjustment = terminal.vadjustment,
+            child = terminal
+        };
 
         // Set font, allow-bold, audible-bell, background, foreground, and palette of pantheon-terminal
         var schema_source = SettingsSchemaSource.get_default ();
@@ -116,10 +120,9 @@ public class Code.Terminal : Gtk.Box {
         update_cursor ();
         update_colors ();
 
-        terminal.child_exited.connect (() => {
+        terminal.child_exited.connect ((status) => {
             //Hide the exited terminal
-            var win_group = get_action_group (Scratch.MainWindow.ACTION_GROUP);
-            win_group.activate_action (Scratch.MainWindow.ACTION_TOGGLE_TERMINAL, null);
+            activate_action_variant ("win." + Scratch.MainWindow.ACTION_TOGGLE_TERMINAL, null);
             //Get ready to resume at last saved location
             spawn_shell (Scratch.saved_state.get_string ("last-opened-path"));
             //Clear screen of new shell
@@ -139,28 +142,27 @@ public class Code.Terminal : Gtk.Box {
         terminal.insert_action_group (ACTION_GROUP, actions);
 
         menu_model = new GLib.Menu ();
-        menu_model.append (_("Copy"), ACTION_COPY);
-        menu_model.append (_("Paste"), ACTION_PASTE);
+        menu_model.append (_("Copy"), ACTION_GROUP + "." + ACTION_COPY);
+        menu_model.append (_("Paste"), ACTION_GROUP + "." + ACTION_PASTE);
 
-        var menu = new Gtk.PopoverMenu () {
-            modal = true,
-            relative_to = terminal,
-            position = RIGHT
+        context_menu = new Gtk.PopoverMenu.from_model (menu_model) {
+            has_arrow = false,
+            halign = START
         };
-        menu.bind_model (menu_model, ACTION_GROUP);
+        context_menu.set_parent (terminal);
 
-        key_controller = new Gtk.EventControllerKey (terminal) {
+        key_controller = new Gtk.EventControllerKey () {
             propagation_phase = BUBBLE
         };
         key_controller.key_pressed.connect (key_pressed);
+        terminal.add_controller (key_controller);
 
-       scroll_controller = new Gtk.EventControllerScroll (this, VERTICAL) {
+        // Ctrl-scroll changes the font size; any other scroll is left for the scrolled window
+        scroll_controller = new Gtk.EventControllerScroll (VERTICAL) {
             propagation_phase = CAPTURE
         };
         scroll_controller.scroll.connect ((dx, dy) => {
-            Gdk.ModifierType state;
-            Gtk.get_current_event_state (out state);
-            var mods = state & Gdk.ModifierType.MODIFIER_MASK;
+            var mods = scroll_controller.get_current_event_state () & Gtk.accelerator_get_default_mod_mask ();
             if ((mods & Gdk.ModifierType.CONTROL_MASK) > 0) {
                 total_delta_y += dy;
                 if (total_delta_y > SCROLL_THRESHOLD) {
@@ -170,33 +172,37 @@ public class Code.Terminal : Gtk.Box {
                     total_delta_y = 0;
                     increment_size ();
                 }
-            } else {
-                Gtk.propagate_event (scrolled_window, Gtk.get_current_event ());
-            }
-        });
 
-        // Cannot use event controller in Gtk3 because of https://gitlab.gnome.org/GNOME/gtk/-/issues/7225
-        terminal.enter_notify_event.connect (() => {
+                return Gdk.EVENT_STOP;
+            }
+
+            return Gdk.EVENT_PROPAGATE;
+        });
+        add_controller (scroll_controller);
+
+        var motion_controller = new Gtk.EventControllerMotion ();
+        motion_controller.enter.connect (() => {
             if (!terminal.has_focus) {
                 terminal.grab_focus ();
             }
         });
+        terminal.add_controller (motion_controller);
 
-        button_controller = new Gtk.GestureMultiPress (terminal) {
+        button_controller = new Gtk.GestureClick () {
             propagation_phase = CAPTURE,
             button = 0
         };
         button_controller.pressed.connect ((n, x, y) => {
-            var event = button_controller.get_last_event (null);
-            if (event.triggers_context_menu ()) {
-                paste_action.set_enabled (current_clipboard.wait_is_text_available ());
-                menu.pointing_to = Gdk.Rectangle () {x = (int)x, y = (int)y, height = 1, width = 1};
-                menu.popup ();
+            if (button_controller.get_current_button () == Gdk.BUTTON_SECONDARY) {
+                paste_action.set_enabled (current_clipboard.get_formats ().contain_gtype (typeof (string)));
+                context_menu.pointing_to = Gdk.Rectangle () {x = (int) x, y = (int) y, height = 1, width = 1};
+                context_menu.popup ();
             }
         });
+        terminal.add_controller (button_controller);
 
         realize.connect (() => {
-            current_clipboard = terminal.get_clipboard (Gdk.SELECTION_CLIPBOARD);
+            current_clipboard = get_display ().get_clipboard ();
             copy_action.set_enabled (terminal.get_has_selection ());
         });
 
@@ -206,8 +212,16 @@ public class Code.Terminal : Gtk.Box {
 
         spawn_shell (Scratch.saved_state.get_string ("last-opened-path"));
 
-        add (scrolled_window);
-        show_all ();
+        append (scrolled_window);
+    }
+
+    public override void dispose () {
+        if (context_menu != null) {
+            context_menu.unparent ();
+            context_menu = null;
+        }
+
+        base.dispose ();
     }
 
     // Oculus: the shell runs on the host (flatpak-spawn --host) when the app may and the setting is on
@@ -217,26 +231,68 @@ public class Code.Terminal : Gtk.Box {
         }
     }
 
-    private void spawn_shell (string dir = GLib.Environment.get_current_dir ()) {
-        try {
-            string[] shell_argv = { Vte.get_user_shell () };
-            if (on_host) {
-                shell_argv = Scratch.Services.HostExec.host_shell (dir);
+    private void spawn_shell (string start_dir = GLib.Environment.get_current_dir ()) {
+        // A remembered folder may be gone (or never set); the shell cannot start in it
+        var dir = start_dir != "" && FileUtils.test (start_dir, FileTest.IS_DIR) ? start_dir : Environment.get_home_dir ();
+        string[] shell_argv = { GhosttyGtk.get_user_shell () };
+        if (on_host) {
+            shell_argv = Scratch.Services.HostExec.host_shell (dir);
+        }
+
+        terminal.spawn_async (
+            GhosttyGtk.PtyFlags.DEFAULT,
+            dir,
+            shell_argv,
+            utf8_locale_env (),
+            SpawnFlags.SEARCH_PATH,
+            null,
+            -1,
+            null,
+            (terminal, pid, error) => {
+                if (error == null) {
+                    child_pid = pid;
+                } else {
+                    warning (error.message);
+                }
+            }
+        );
+    }
+
+    /* The terminal decodes the child's output as UTF-8 whatever the locale says, so the child must
+     * encode as UTF-8 too. A session LANG without a codeset (e.g. "en_US") selects ISO-8859-1 in glibc,
+     * which makes programs such as flatpak print "?" for their progress-bar glyphs.
+     * Returns the entries to add to the child's environment (empty if the locale is already UTF-8). */
+    internal static string[] utf8_locale_env () {
+        string? name = null;
+        string? var_name = null;
+        foreach (unowned string candidate in new string[] { "LC_ALL", "LC_CTYPE", "LANG" }) {
+            var value = Environment.get_variable (candidate);
+            if (value != null && value != "") {
+                name = value;
+                var_name = candidate;
+                break;
+            }
+        }
+
+        string utf8_name;
+        if (name == null || name == "C" || name == "POSIX") {
+            utf8_name = "C.UTF-8";
+        } else {
+            // language[_territory][.codeset][@modifier]
+            var at = name.index_of_char ('@');
+            var modifier = at >= 0 ? name.substring (at) : "";
+            var base_name = at >= 0 ? name.substring (0, at) : name;
+            var dot = base_name.index_of_char ('.');
+            var codeset = dot >= 0 ? base_name.substring (dot + 1) : "";
+            if (codeset.down ().replace ("-", "") == "utf8") {
+                return {};
             }
 
-            terminal.spawn_sync (
-                Vte.PtyFlags.DEFAULT,
-                dir,
-                shell_argv,
-                null,
-                SpawnFlags.SEARCH_PATH,
-                null,
-                out this.child_pid,
-                null
-            );
-        } catch (Error e) {
-            warning (e.message);
+            utf8_name = (dot >= 0 ? base_name.substring (0, dot) : base_name) + ".UTF-8" + modifier;
         }
+
+        // LC_ALL overrides every other variable, so it is the one to fix when set
+        return { (var_name ?? "LC_CTYPE") + "=" + utf8_name };
     }
 
     public void change_location (string dir) {
@@ -248,16 +304,8 @@ public class Code.Terminal : Gtk.Box {
 
     private string get_shell_location () {
         if (on_host) {
-            // The child here is flatpak-spawn; the host shell reports its directory (OSC 7) through VTE
-            var uri = terminal.current_directory_uri;
-            if (uri != null) {
-                try {
-                    return Filename.from_uri (uri);
-                } catch (Error e) {
-                    warning ("Could not read the host shell's directory: %s", e.message);
-                }
-            }
-
+            // The child here is flatpak-spawn and libghostty-gtk does not expose the working directory the host
+            // shell reports (OSC 7), so the last known location is kept.
             return Scratch.saved_state.get_string ("last-opened-path");
         }
 
@@ -292,7 +340,7 @@ public class Code.Terminal : Gtk.Box {
             audible_bell = gnome_wm_settings.get_boolean (GNOME_BELL_KEY);
         }
 
-        terminal.set_audible_bell (audible_bell);
+        terminal.audible_bell = audible_bell;
     }
 
     private void update_cursor () {
@@ -300,13 +348,13 @@ public class Code.Terminal : Gtk.Box {
             var cursor_shape_setting = terminal_settings.get_string (TERMINAL_CURSOR_KEY);
             switch (cursor_shape_setting) {
                 case "Block":
-                    terminal.cursor_shape = Vte.CursorShape.BLOCK;
+                    terminal.set_cursor_shape (GhosttyGtk.CursorShape.BLOCK);
                     break;
                 case "I-Beam":
-                    terminal.cursor_shape = Vte.CursorShape.IBEAM;
+                    terminal.set_cursor_shape (GhosttyGtk.CursorShape.IBEAM);
                     break;
                 case "Underline":
-                    terminal.cursor_shape = Vte.CursorShape.UNDERLINE;
+                    terminal.set_cursor_shape (GhosttyGtk.CursorShape.UNDERLINE);
                     break;
             }
         } //No corresponding system keymap
@@ -372,18 +420,18 @@ public class Code.Terminal : Gtk.Box {
     private bool key_pressed (uint keyval, uint keycode, Gdk.ModifierType modifiers) {
         // Use hardware keycodes so the key used is unaffected by internationalized layout
         bool match_keycode (uint keyval, uint code) {
+            // In Gtk4 Gdk.Keymap does not exist so look up the keyvals corresponding to the code
             Gdk.KeymapKey[] keys;
-
-            var keymap = Gdk.Keymap.get_for_display (get_display ());
-            if (keymap.get_entries_for_keyval (keyval, out keys)) {
-                foreach (var key in keys) {
-                    if (code == key.keycode) {
-                        return Gdk.EVENT_STOP;
+            uint[] keyvals;
+            if (get_display ().map_keycode (code, out keys, out keyvals)) {
+                foreach (var kv in keyvals) {
+                    if (kv == keyval) {
+                        return true;
                     }
                 }
             }
 
-            return Gdk.EVENT_PROPAGATE;
+            return false;
         }
 
         if (CONTROL_MASK in modifiers && (SHIFT_MASK in modifiers ||
@@ -392,7 +440,8 @@ public class Code.Terminal : Gtk.Box {
             if (match_keycode (Gdk.Key.c, keycode) && terminal.get_has_selection ()) {
                 actions.activate_action (ACTION_COPY, null);
                 return Gdk.EVENT_STOP;
-            } else if (match_keycode (Gdk.Key.v, keycode) && current_clipboard.wait_is_text_available ()) {
+            } else if (match_keycode (Gdk.Key.v, keycode) &&
+                       current_clipboard != null && current_clipboard.get_formats ().contain_gtype (typeof (string))) {
                 actions.activate_action (ACTION_PASTE, null);
                 return Gdk.EVENT_STOP;
             }

@@ -54,6 +54,7 @@ public class Scratch.Dialogs.GlobalSearchDialog : Granite.MessageDialog {
         image_icon = new ThemedIcon ("edit-find");
 
         search_term_entry = new Granite.ValidatedEntry () {
+            hexpand = true,
             margin_bottom = 12,
             width_chars = 30 //Most searches are less than this, can expand window if required
         };
@@ -69,27 +70,28 @@ public class Scratch.Dialogs.GlobalSearchDialog : Granite.MessageDialog {
         primary_text = _("Search for text in “%s”").printf (folder_name);
         secondary_text = _("The search term must be at least 3 characters long.");
 
-        var box = new Gtk.Box (VERTICAL, 0);
+        var box = new Gtk.Box (VERTICAL, 6) {
+            hexpand = true,
+            margin_top = 12 // Granite 7's custom_bin adds no spacing of its own
+        };
         if (!use_regex) {
-            box.add (new Gtk.Label (case_text) { halign = START });
+            box.append (new Gtk.Label (case_text) { halign = START });
             if (wholeword) {
-                box.add (new Gtk.Label (wholeword_text) { halign = START });
+                box.append (new Gtk.Label (wholeword_text) { halign = START });
             }
         } else {
-            box.add (new Gtk.Label (regex_text) { halign = START });
+            box.append (new Gtk.Label (regex_text) { halign = START });
         }
 
-        box.add (search_term_entry);
+        box.append (search_term_entry);
 
-        custom_bin.add (box);
-        custom_bin.show_all ();
+        custom_bin.append (box);
 
         add_button (_("Cancel"), Gtk.ResponseType.CANCEL);
 
         var search_button = (Gtk.Button) add_button (_("Search"), Gtk.ResponseType.ACCEPT);
-        search_button.can_default = true;
-        search_button.has_default = true;
-        search_button.get_style_context ().add_class (Gtk.STYLE_CLASS_SUGGESTED_ACTION);
+        set_default_widget (search_button);
+        search_button.add_css_class (Granite.CssClass.SUGGESTED);
 
         search_term_entry.bind_property (
             "is-valid", search_button, "sensitive", BindingFlags.DEFAULT | BindingFlags.SYNC_CREATE

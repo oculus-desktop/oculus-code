@@ -3,7 +3,7 @@
  * SPDX-FileCopyrightText: 2021-2026 elementary Inc. (https://elementary.io)
  */
 
-public class Code.ChooseProjectButton : Gtk.Bin {
+public class Code.ChooseProjectButton : Granite.Bin {
     public bool cloning_in_progress { get; set; }
 
     private const string NO_PROJECT_SELECTED = N_("No Project Selected");
@@ -12,7 +12,7 @@ public class Code.ChooseProjectButton : Gtk.Bin {
     private Gtk.ListBox project_listbox;
 
     construct {
-        var img = new Gtk.Image.from_icon_name ("git-symbolic", SMALL_TOOLBAR);
+        var img = new Gtk.Image.from_icon_name ("git-symbolic");
 
         label_widget = new Gtk.Label (_(NO_PROJECT_SELECTED)) {
             ellipsize = MIDDLE,
@@ -23,15 +23,16 @@ public class Code.ChooseProjectButton : Gtk.Bin {
         var cloning_spinner = new Gtk.Spinner () {
             halign = END
         };
-        bind_property ("cloning-in-progress", cloning_spinner, "active");
+        bind_property ("cloning-in-progress", cloning_spinner, "spinning");
+        bind_property ("cloning-in-progress", cloning_spinner, "visible", SYNC_CREATE);
 
         var box = new Gtk.Box (HORIZONTAL, 3) {
             hexpand = true,
             vexpand = false
         };
-        box.add (img);
-        box.add (label_widget);
-        box.add (cloning_spinner);
+        box.append (img);
+        box.append (label_widget);
+        box.append (cloning_spinner);
 
         project_listbox = new Gtk.ListBox () {
             selection_mode = SINGLE
@@ -54,7 +55,7 @@ public class Code.ChooseProjectButton : Gtk.Bin {
             project_listbox.invalidate_filter ();
         });
 
-        var project_scrolled = new Gtk.ScrolledWindow (null, null) {
+        var project_scrolled = new Gtk.ScrolledWindow () {
             child = project_listbox,
             hscrollbar_policy = NEVER,
             hexpand = true,
@@ -76,14 +77,13 @@ public class Code.ChooseProjectButton : Gtk.Bin {
         };
 
         var popover_content = new Gtk.Box (VERTICAL, 0);
-        popover_content.add (project_filter);
-        popover_content.add (project_scrolled);
-        popover_content.add (new Gtk.Separator (HORIZONTAL));
-        popover_content.add (add_folder_button);
-        popover_content.add (clone_button);
-        popover_content.show_all ();
+        popover_content.append (project_filter);
+        popover_content.append (project_scrolled);
+        popover_content.append (new Gtk.Separator (HORIZONTAL));
+        popover_content.append (add_folder_button);
+        popover_content.append (clone_button);
 
-        var project_popover = new Gtk.Popover (null) {
+        var project_popover = new Gtk.Popover () {
             position = BOTTOM,
             child = popover_content
         };
@@ -107,10 +107,11 @@ public class Code.ChooseProjectButton : Gtk.Bin {
         }
 
         git_manager.project_liststore.items_changed.connect ((src, pos, n_removed, n_added) => {
-            var rows = project_listbox.get_children ();
             for (int index = (int)pos; index < pos + n_removed; index++) {
-                var row = rows.nth_data (index);
-                row.destroy ();
+                var row = project_listbox.get_row_at_index ((int) pos);
+                if (row != null) {
+                    project_listbox.remove (row);
+                }
             }
 
             for (int index = (int)pos; index < pos + n_added; index++) {
@@ -122,13 +123,15 @@ public class Code.ChooseProjectButton : Gtk.Bin {
             }
         });
 
-        menu_button.toggled.connect (() => {
+        menu_button.notify["active"].connect (() => {
             if (menu_button.active) {
                 unowned var active_path = Scratch.Services.GitManager.get_instance ().active_project_path;
-                foreach (var child in project_listbox.get_children ()) {
-                    var project_row = ((ProjectRow) child);
-                    // All paths must not end in directory separator so can be compared directly
-                    project_row.is_active_project = active_path == project_row.project_path;
+                for (var row = project_listbox.get_first_child (); row != null; row = row.get_next_sibling ()) {
+                    var project_row = row as ProjectRow;
+                    if (project_row != null) {
+                        // All paths must not end in directory separator so can be compared directly
+                        project_row.is_active_project = active_path == project_row.project_path;
+                    }
                 }
             }
         });
@@ -182,10 +185,10 @@ public class Code.ChooseProjectButton : Gtk.Bin {
             );
         }
 
-        private Gtk.GestureMultiPress button_controller;
+        private Gtk.GestureClick button_controller;
 
         class construct {
-            set_css_name (Gtk.STYLE_CLASS_MENUITEM);
+            set_css_name ("modelbutton");
         }
 
         construct {
@@ -194,20 +197,23 @@ public class Code.ChooseProjectButton : Gtk.Bin {
             action_target = new Variant.string (project_path);
 
             check_button = new Gtk.CheckButton.with_label (Path.get_basename (project_path)) {
-                can_focus = false
+                can_focus = false,
+                margin_top = 3,
+                margin_bottom = 3,
+                margin_start = 6,
+                margin_end = 6
             };
 
             child = check_button;
 
-            button_controller = new Gtk.GestureMultiPress (check_button) {
+            button_controller = new Gtk.GestureClick () {
                 propagation_phase = CAPTURE,
                 button = 0
             };
+            check_button.add_controller (button_controller);
             button_controller.released.connect (() => {
                 activate ();
             });
-
-            show_all ();
         }
     }
 }

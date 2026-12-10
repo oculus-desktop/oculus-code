@@ -23,17 +23,19 @@ public class Code.PopoverMenuItem : Gtk.Button {
     }
 
     construct {
-        var image = new Gtk.Image ();
+        var image = new Gtk.Image () {
+            visible = false
+        };
 
         var label = new Granite.AccelLabel (text);
 
         var box = new Gtk.Box (HORIZONTAL, 6);
-        box.add (image);
-        box.add (label);
+        box.append (image);
+        box.append (label);
 
         child = box;
 
-        get_accessible ().accessible_role = MENU_ITEM;
+        accessible_role = MENU_ITEM;
 
         clicked.connect (() => {
             var popover = (Gtk.Popover) get_ancestor (typeof (Gtk.Popover));
@@ -44,5 +46,8 @@ public class Code.PopoverMenuItem : Gtk.Button {
 
         bind_property ("action-name", label, "action-name");
         bind_property ("icon-name", image, "icon-name");
+        notify["icon-name"].connect (() => {
+            image.visible = icon_name != null && icon_name != "";
+        });
     }
 }

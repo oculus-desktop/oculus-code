@@ -23,16 +23,20 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
 
         public TaskRow (Task task) {
             this.task = task;
-            var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0) { margin = 6 };
-            box.add (new Gtk.Label (task.title) { xalign = 0 });
+            var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0) {
+                margin_top = 6,
+                margin_bottom = 6,
+                margin_start = 6,
+                margin_end = 6
+            };
+            box.append (new Gtk.Label (task.title) { xalign = 0 });
             var command = new Gtk.Label (task.command) {
                 xalign = 0,
                 ellipsize = Pango.EllipsizeMode.END
             };
-            command.get_style_context ().add_class (Gtk.STYLE_CLASS_DIM_LABEL);
-            box.add (command);
-            add (box);
-            show_all ();
+            command.add_css_class ("dim-label");
+            box.append (command);
+            child = box;
         }
     }
 
@@ -43,7 +47,7 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
             action = new SimpleAction ("run-task", null);
             action.activate.connect (() => {
                 if (button != null) {
-                    button.active = true;
+                    button.popup ();
                 }
             });
             w.actions.add_action (action);
@@ -56,7 +60,11 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
     public void deactivate () {
         plugins.hook_document.disconnect (on_document);
         if (button != null) {
-            button.destroy ();
+            var header = button.get_parent () as Gtk.HeaderBar;
+            if (header != null) {
+                header.remove (button);
+            }
+
             button = null;
         }
 
@@ -71,7 +79,10 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
     private void build_button (Scratch.HeaderBar toolbar) {
         search = new Gtk.SearchEntry () {
             placeholder_text = _("Run task…"),
-            margin = 6
+            margin_top = 6,
+            margin_bottom = 6,
+            margin_start = 6,
+            margin_end = 6
         };
         list = new Gtk.ListBox () {
             selection_mode = Gtk.SelectionMode.BROWSE,
@@ -81,7 +92,7 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
         list.row_activated.connect (run);
         search.search_changed.connect (() => list.invalidate_filter ());
         search.activate.connect (() => {
-            foreach (var child in list.get_children ()) {
+            for (var child = list.get_first_child (); child != null; child = child.get_next_sibling ()) {
                 if (child.get_child_visible () && filter ((Gtk.ListBoxRow) child)) {
                     run ((Gtk.ListBoxRow) child);
                     return;
@@ -90,25 +101,26 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
         });
 
         empty_label = new Gtk.Label (_("No tasks found in this project")) {
-            margin = 12,
-            no_show_all = true
+            margin_top = 12,
+            margin_bottom = 12,
+            margin_start = 12,
+            margin_end = 12,
+            visible = false
         };
-        var scrolled = new Gtk.ScrolledWindow (null, null) {
+        var scrolled = new Gtk.ScrolledWindow () {
             hscrollbar_policy = Gtk.PolicyType.NEVER,
             min_content_width = 420,
             max_content_height = 360,
             propagate_natural_height = true
         };
-        scrolled.add (list);
+        scrolled.child = list;
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        box.add (search);
-        box.add (scrolled);
-        box.add (empty_label);
-        box.show_all ();
-        empty_label.hide ();
+        box.append (search);
+        box.append (scrolled);
+        box.append (empty_label);
 
-        var pop = new Gtk.Popover (null);
-        pop.add (box);
+        var pop = new Gtk.Popover ();
+        pop.child = box;
         pop.show.connect (() => {
             reload ();
             search.text = "";
@@ -116,11 +128,10 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
         });
 
         button = new Gtk.MenuButton () {
-            image = new Gtk.Image.from_icon_name ("media-playback-start-symbolic", Gtk.IconSize.LARGE_TOOLBAR),
+            icon_name = "media-playback-start-symbolic",
             popover = pop,
             tooltip_markup = Granite.markup_accel_tooltip ({ "<Control><Shift>t" }, _("Run Task"))
         };
-        button.show_all ();
         toolbar.pack_start (button);
     }
 
@@ -144,15 +155,15 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
     }
 
     private void reload () {
-        list.foreach ((c) => c.destroy ());
+        list.remove_all ();
         if (root == "") {
-            empty_label.show ();
+            empty_label.visible = true;
             return;
         }
 
         var tasks = Providers.detect (root);
         foreach (var task in tasks) {
-            list.add (new TaskRow (task));
+            list.append (new TaskRow (task));
         }
 
         empty_label.visible = tasks.size == 0;
@@ -176,11 +187,11 @@ public class Scratch.Plugins.Tasks.Plugin : Peas.ExtensionBase, Scratch.Services
 
         foreach (var task in extra) {
             if (commands.add (task.command)) {
-                list.add (new TaskRow (task));
+                list.append (new TaskRow (task));
             }
         }
 
-        empty_label.visible = list.get_children ().length () == 0;
+        empty_label.visible = list.get_first_child () == null;
         list.invalidate_filter ();
     }
 

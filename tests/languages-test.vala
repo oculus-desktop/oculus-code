@@ -5,7 +5,7 @@ int main () {
         stderr.printf ("GtkSourceView: %s\n", message);
         gsv_messages++;
     });
-    var manager = new Gtk.SourceLanguageManager ();
+    var manager = new GtkSource.LanguageManager ();
     // The schema used to validate definitions lives next to the system ones, so keep the default paths
     string[] paths = { Environment.get_variable ("LANG_SPECS_DIR") };
     foreach (var path in manager.get_search_path ()) {
@@ -28,7 +28,7 @@ int main () {
         var id = i == 0 ? "zig" : "just";
         var text = i == 0 ? "const std = @import(\"std\");\npub fn main() !void { var x: u32 = 0x1F; // c\n}\n" :
                             "set shell := [\"bash\", \"-c\"]\n# c\nbuild target='x':\n    echo {{target}}\n";
-        var buffer = new Gtk.SourceBuffer.with_language (manager.get_language (id));
+        var buffer = new GtkSource.Buffer.with_language (manager.get_language (id));
         buffer.text = text;
         Gtk.TextIter start, end;
         buffer.get_bounds (out start, out end);

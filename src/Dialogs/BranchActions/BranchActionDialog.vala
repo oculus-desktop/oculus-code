@@ -79,12 +79,13 @@ public class Scratch.Dialogs.BranchActionDialog : Granite.MessageDialog {
                 stack = stack
             };
 
-            var content_box = new Gtk.Box (HORIZONTAL, 12);
-            content_box.add (sidebar);
-            content_box.add (stack);
+            var content_box = new Gtk.Box (HORIZONTAL, 12) {
+                margin_top = 12 // Granite 7's custom_bin adds no spacing of its own
+            };
+            content_box.append (sidebar);
+            content_box.append (stack);
 
-            custom_bin.add (content_box);
-            custom_bin.show_all ();
+            custom_bin.append (content_box);
         } else {
             primary_text = _("'%s' is not a git repository").printf (
                 project.file.file.get_basename ()
@@ -93,7 +94,7 @@ public class Scratch.Dialogs.BranchActionDialog : Granite.MessageDialog {
             image_icon = new ThemedIcon ("dialog-error");
         }
 
-        realize.connect (() => {
+        ((Gtk.Widget) this).realize.connect (() => {
             ((BranchActionPage)stack.get_visible_child ()).focus_start_widget ();
         });
 

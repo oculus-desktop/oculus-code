@@ -34,13 +34,6 @@ cleanup:
 build-options:
   libdir: /app/lib
 modules:
-  - name: gtksourceview
-    buildsystem: meson
-    sources:
-      - type: git
-        url: https://gitlab.gnome.org/GNOME/gtksourceview.git
-        tag: '4.8.4'
-
   - name: libpeas
     buildsystem: meson
     config-opts:
@@ -101,52 +94,12 @@ modules:
         tag: 'v0.12.6'
         disable-submodules: true
 
-  - name: gtkspell
-    config-opts:
-      - '--disable-gtk-doc-html'
-    cleanup:
-      - '/share/gtk-doc' # for some reason, it still install the html folder.
-    sources:
-      - type: archive
-        url: https://downloads.sourceforge.net/gtkspell/gtkspell3-3.0.10.tar.xz
-        sha256: b040f63836b347eb344f5542443dc254621805072f7141d49c067ecb5a375732
-    modules:
-      - name: intltool
-        cleanup:
-          - '*'
-        sources:
-          - type: archive
-            url: https://launchpad.net/intltool/trunk/0.51.0/+download/intltool-0.51.0.tar.gz
-            md5: 12e517cac2b57a0121cda351570f1e63
-
-  - name: vte
-    buildsystem: meson
-    config-opts:
-      - '-Dbuildtype=debugoptimized'
-    sources:
-      - type: git
-        url: https://gitlab.gnome.org/GNOME/vte.git
-        branch: '0.70.2'
-
   - name: universal-ctags
     sources:
       - type: git
         url: https://github.com/universal-ctags/ctags.git
         tag: v6.0.0
 
-  # TODO: Remove when migrating to GTK 4
-  - name: libhandy
-    buildsystem: meson
-    config-opts:
-      - -Dtests=false
-      - -Dexamples=false
-    sources:
-      - type: archive
-        url: https://download.gnome.org/sources/libhandy/1.8/libhandy-1.8.3.tar.xz
-        sha256: 05b497229073ff557f10b326e074c5066f8743a302d4820ab97bcb5cd2dab087
-        x-checker-data:
-          type: gnome
-          name: libhandy
 
   # Oculus: the Vala language server (the one server shipped inside the Flatpak, see plugins/lsp/lsp-servers.json)
   - name: jsonrpc-glib

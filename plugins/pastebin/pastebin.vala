@@ -161,8 +161,9 @@ public class Scratch.Plugins.Pastebin : Peas.ExtensionBase, Scratch.Services.Act
             pastebin_dialog.present ();
         } else {
             pastebin_dialog = new Dialogs.PasteBinDialog (window, doc);
-            pastebin_dialog.destroy.connect (() => {
+            pastebin_dialog.close_request.connect (() => {
                 pastebin_dialog = null;
+                return false;
             });
         }
     }

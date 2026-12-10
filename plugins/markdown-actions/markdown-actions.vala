@@ -43,10 +43,11 @@ public class Code.Plugins.MarkdownActions : Peas.ExtensionBase, Scratch.Services
             current_source.notify["language"].connect (configure_shortcuts);
         });
         plugins.hook_window.connect ((w) => {
-            key_controller = new Gtk.EventControllerKey (w) {
+            key_controller = new Gtk.EventControllerKey () {
                 propagation_phase = CAPTURE
             };
             key_controller.key_pressed.connect (shortcut_handler);
+            ((Gtk.Widget) w).add_controller (key_controller);
         });
     }
 
@@ -56,13 +57,12 @@ public class Code.Plugins.MarkdownActions : Peas.ExtensionBase, Scratch.Services
     }
 
     private bool shortcut_handler (
-        Gtk.EventController controller,
         uint keyval,
         uint keycode,
         Gdk.ModifierType state
     ) requires (current_source != null) {
 
-        if (!current_source.is_focus) {
+        if (!current_source.has_focus) {
             return false;
         }
 

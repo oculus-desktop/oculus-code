@@ -55,8 +55,8 @@ textview.scrubber {
 }
 
 .fuzzy-item:focus {
-    background-color: @selected_bg_color;
-    color: @selected_fg_color;
+    background-color: @theme_selected_bg_color;
+    color: @theme_selected_fg_color;
 }
 
 .fuzzy-item .fuzzy-file-icon {

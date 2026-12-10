@@ -24,7 +24,7 @@ public class Scratch.FuzzySearchPopover : Gtk.Popover {
     private int max_items;
     private Gee.LinkedList<GLib.Cancellable> cancellables;
     private Gtk.EventControllerKey search_term_entry_key_controller;
-    private Gtk.Label title_label;
+    private Gtk.Widget title_label;
     private string current_doc_project;
 
     public FuzzySearchPopover (Scratch.Services.FuzzySearchIndexer search_indexer, Scratch.MainWindow window) {
@@ -35,11 +35,17 @@ public class Scratch.FuzzySearchPopover : Gtk.Popover {
     }
 
     construct {
-        modal = true;
-        relative_to = current_window.document_view;
+        set_parent (current_window.document_view);
         width_request = 500;
         pointing_to = { 0, 32, 1, 1 };
-        get_style_context ().add_class ("fuzzy-popover");
+        add_css_class ("fuzzy-popover");
+        // A popover has to be unparented from the window it was attached to when it is finished with
+        closed.connect (() => {
+            Idle.add (() => {
+                unparent ();
+                return Source.REMOVE;
+            });
+        });
 
         title_label = new Granite.HeaderLabel (_("Find project files"));
 
@@ -53,16 +59,16 @@ public class Scratch.FuzzySearchPopover : Gtk.Popover {
             selection_mode = BROWSE,
             activate_on_single_click = true
         };
-        search_result_container.get_style_context ().add_class ("fuzzy-list");
+        search_result_container.add_css_class ("fuzzy-list");
         search_result_container.bind_model (search_list_store, (obj) => (FileItem)obj);
 
         var entry_layout = new Gtk.Box (VERTICAL, 0) {
             valign = START
         };
-        entry_layout.add (title_label);
-        entry_layout.add (search_term_entry);
+        entry_layout.append (title_label);
+        entry_layout.append (search_term_entry);
 
-        scrolled = new Gtk.ScrolledWindow (null, null) {
+        scrolled = new Gtk.ScrolledWindow () {
             propagate_natural_height = true,
             hexpand = true,
             vexpand = true,
@@ -71,13 +77,12 @@ public class Scratch.FuzzySearchPopover : Gtk.Popover {
         };
 
         var box = new Gtk.Box (VERTICAL, 0);
-        box.add (entry_layout);
-        box.add (scrolled);
-        box.show_all ();
+        box.append (entry_layout);
+        box.append (scrolled);
 
-        scrolled.hide ();
+        scrolled.visible = false;
 
-        add (box);
+        child = box;
 
         fuzzy_finder = new Services.FuzzyFinder (search_indexer.project_paths);
         indexer = search_indexer;
@@ -92,7 +97,8 @@ public class Scratch.FuzzySearchPopover : Gtk.Popover {
             handle_item_selection (file_item);
         });
 
-        search_term_entry_key_controller = new Gtk.EventControllerKey (search_term_entry);
+        search_term_entry_key_controller = new Gtk.EventControllerKey ();
+        search_term_entry.add_controller (search_term_entry_key_controller);
         search_term_entry_key_controller.key_pressed.connect ((keyval, keycode, state) => {
             switch (keyval) {
                 // Handle seperately, otherwise it takes 2 escape hits to close the modal
@@ -168,8 +174,7 @@ public class Scratch.FuzzySearchPopover : Gtk.Popover {
                                 search_list_store.insert_sorted (file_item, sort_func);
                             }
 
-                            scrolled.hide ();
-                            scrolled.show_all ();
+                            scrolled.visible = true;
 
                             // Reset scrolling
                             scrolled.vadjustment.value = 0;
@@ -181,13 +186,12 @@ public class Scratch.FuzzySearchPopover : Gtk.Popover {
             } else {
                 search_list_store.remove_all ();
 
-                scrolled.hide ();
+                scrolled.visible = false;
             }
         });
 
         search_term_entry.realize.connect_after (() => {
-            int height;
-            current_window.get_size (null, out height);
+            int height = current_window.get_height ();
 
             // Limit the shown results if the window height is too small
             if (height > 400) {
@@ -227,10 +231,10 @@ public class Scratch.FuzzySearchPopover : Gtk.Popover {
      * wrap in connect_after otherwise cursor will move after refocus
      */
     private bool wrap_cursor = false;
-    private void move_cursor (Gtk.ListBox list_box, Gtk.MovementStep step, int count) requires (step == DISPLAY_LINES) {
+    private void move_cursor (Gtk.ListBox list_box, Gtk.MovementStep step, int count, bool extend, bool modify) requires (step == DISPLAY_LINES) {
         // Move up to the searchbar
         if (list_box.get_focus_child () == list_box.get_row_at_index (0) && count == -1) {
-            move_focus (TAB_BACKWARD);
+            search_term_entry.grab_focus ();
             return;
         }
 
@@ -239,7 +243,7 @@ public class Scratch.FuzzySearchPopover : Gtk.Popover {
         }
     }
 
-    private void move_cursor_after (Gtk.ListBox list_box, Gtk.MovementStep step, int count) {
+    private void move_cursor_after (Gtk.ListBox list_box, Gtk.MovementStep step, int count, bool extend, bool modify) {
         if (!wrap_cursor) {
             return;
         }

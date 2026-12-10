@@ -155,15 +155,15 @@ namespace Scratch {
         protected override void startup () {
             base.startup ();
 
-            Hdy.init ();
+            Granite.init ();
 
             var provider = new Gtk.CssProvider ();
-            provider.load_from_resource ("io/elementary/code/Application.css");
-            Gtk.StyleContext.add_provider_for_screen (
-                Gdk.Screen.get_default (), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            provider.load_from_resource ("/com/oculusdesktop/code/Application.css");
+            Gtk.StyleContext.add_provider_for_display (
+                Gdk.Display.get_default (), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             );
 
-            weak Gtk.IconTheme default_theme = Gtk.IconTheme.get_default ();
+            var default_theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
             default_theme.add_resource_path ("/com/oculusdesktop/code");
         }
 
@@ -185,8 +185,7 @@ namespace Scratch {
             // Create a new document if requested
             if (create_new_tab) {
                 create_new_tab = false;
-                var active_window_action_group = active_window.get_action_group (MainWindow.ACTION_GROUP);
-                active_window_action_group.activate_action (MainWindow.ACTION_NEW_TAB, null);
+                active_window.activate_action_variant (MainWindow.ACTION_PREFIX + MainWindow.ACTION_NEW_TAB, null);
             }
         }
 

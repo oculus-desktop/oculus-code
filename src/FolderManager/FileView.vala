@@ -80,7 +80,7 @@ public class Scratch.FolderManager.FileView : Code.Widgets.SourceList, Code.Pane
         insert_action_group (ACTION_GROUP, actions);
 
         realize.connect (() => {
-            toplevel_action_group = get_action_group (MainWindow.ACTION_GROUP);
+            toplevel_action_group = get_root () as ActionGroup;
             assert_nonnull (toplevel_action_group);
         });
 
@@ -233,7 +233,7 @@ public class Scratch.FolderManager.FileView : Code.Widgets.SourceList, Code.Pane
         //TODO Warn before switching active project?
         var active_project = set_active_project (path);
         if (active_project == null || !active_project.is_git_repo) {
-            Gdk.beep ();
+            get_display ().beep ();
             return;
         }
 
@@ -508,7 +508,7 @@ public class Scratch.FolderManager.FileView : Code.Widgets.SourceList, Code.Pane
         }
 
         var file = GLib.File.new_for_path (path);
-        var dialog = new Gtk.AppChooserDialog (new Gtk.Window (), Gtk.DialogFlags.MODAL, file);
+        var dialog = new Gtk.AppChooserDialog (get_root () as Gtk.Window, Gtk.DialogFlags.MODAL, file);
         dialog.deletable = false;
 
         dialog.response.connect ((res) => {
@@ -614,7 +614,7 @@ public class Scratch.FolderManager.FileView : Code.Widgets.SourceList, Code.Pane
             assert (parents.length () <= 1);
             assert (parents.length () == 0 || children.length () == 0);
             var dialog = new Scratch.Dialogs.CloseProjectsConfirmationDialog (
-                (MainWindow) get_toplevel (),
+                (MainWindow) get_root (),
                 parents.length (),
                 children.length ()
             );

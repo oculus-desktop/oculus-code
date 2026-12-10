@@ -4,7 +4,7 @@ module_files = [
     'spell.vala'
 ]
 
-spell_dep = dependency('gtkspell3-3.0')
+spell_dep = dependency('libspelling-1')
 
 module_deps = [
     codecore_dep,

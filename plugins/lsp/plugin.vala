@@ -3,41 +3,107 @@
  * SPDX-FileCopyrightText: 2026 Oculus Desktop
  */
 
+/** One completion entry reported by the language server. */
+public class Scratch.Plugins.Lsp.Proposal : Object, GtkSource.CompletionProposal {
+    public string label { get; construct; }
+    public string text { get; construct; }
+    public string? info { get; construct; }
+
+    public Proposal (string label, string text, string? info) {
+        Object (label: label, text: text, info: info);
+    }
+
+    public string? get_typed_text () {
+        return label;
+    }
+}
+
 /** Completion provider backed by a language server. */
-public class Scratch.Plugins.Lsp.CompletionProvider : Object, Gtk.SourceCompletionProvider {
+public class Scratch.Plugins.Lsp.CompletionProvider : Object, GtkSource.CompletionProvider {
     public DocState state { get; construct; }
-    private Gtk.SourceCompletionContext? pending;
     private uint serial = 0;
+    // Everything the server offered for the last request; refilter () narrows it down as the user types
+    private Gee.ArrayList<Proposal> all_proposals = new Gee.ArrayList<Proposal> ();
 
     public CompletionProvider (DocState state) {
         Object (state: state);
     }
 
-    public string get_name () {
+    public string? get_title () {
         return _("Language Server");
     }
 
-    public int get_priority () {
+    public int get_priority (GtkSource.CompletionContext context) {
         return 10;
     }
 
-    public Gtk.SourceCompletionActivation get_activation () {
-        return INTERACTIVE | USER_REQUESTED;
+    public bool is_trigger (Gtk.TextIter iter, unichar ch) {
+        return ch == '.';
     }
 
-    public bool match (Gtk.SourceCompletionContext context) {
-        return state.session != null && state.session.ready;
-    }
-
-    public void populate (Gtk.SourceCompletionContext context) {
-        run.begin (context, ++serial);
-    }
-
-    private async void run (Gtk.SourceCompletionContext context, uint my_serial) {
-        Gtk.TextIter iter;
-        if (!context.get_iter (out iter)) {
-            context.add_proposals (this, null, true);
+    public void activate (GtkSource.CompletionContext context, GtkSource.CompletionProposal proposal) {
+        var item = proposal as Proposal;
+        Gtk.TextIter begin, end;
+        var has_bounds = context.get_bounds (out begin, out end);
+        if (item == null || !has_bounds) {
             return;
+        }
+
+        var buffer = begin.get_buffer ();
+        buffer.begin_user_action ();
+        buffer.delete (ref begin, ref end);
+        buffer.insert (ref begin, item.text, -1);
+        buffer.end_user_action ();
+    }
+
+    public void display (
+        GtkSource.CompletionContext context,
+        GtkSource.CompletionProposal proposal,
+        GtkSource.CompletionCell cell
+    ) {
+        var item = proposal as Proposal;
+        if (item == null) {
+            return;
+        }
+
+        switch (cell.column) {
+            case GtkSource.CompletionColumn.TYPED_TEXT:
+                cell.set_text (item.label);
+                break;
+            case GtkSource.CompletionColumn.COMMENT:
+                cell.set_text (item.info != null ? item.info.split ("\n")[0] : null);
+                break;
+            default:
+                cell.set_text (null);
+                break;
+        }
+    }
+
+    public void refilter (GtkSource.CompletionContext context, GLib.ListModel model) {
+        var store = model as ListStore;
+        if (store == null) {
+            return;
+        }
+
+        var typed = context.get_word ().down ();
+        var matching = new Object[0];
+        foreach (var item in all_proposals) {
+            if (typed == "" || item.label.down ().has_prefix (typed) || item.text.down ().has_prefix (typed)) {
+                matching += item;
+            }
+        }
+
+        store.splice (0, store.get_n_items (), matching);
+    }
+
+    public async ListModel populate_async (GtkSource.CompletionContext context, Cancellable? cancellable) throws Error {
+        var store = new ListStore (typeof (Proposal));
+        all_proposals.clear ();
+        var my_serial = ++serial;
+        Gtk.TextIter begin, iter;
+        var has_bounds = context.get_bounds (out begin, out iter);
+        if (state.session == null || !state.session.ready || !has_bounds) {
+            return store;
         }
 
         var params = Text.text_document_position (state.uri, iter);
@@ -45,11 +111,10 @@ public class Scratch.Plugins.Lsp.CompletionProvider : Object, Gtk.SourceCompleti
         state.flush_changes ();
         string? error;
         var result = yield state.session.client.request ("textDocument/completion", Text.node (params), 5, out error);
-        if (my_serial != serial) {
-            return;
+        if (my_serial != serial || (cancellable != null && cancellable.is_cancelled ())) {
+            return store;
         }
 
-        var proposals = new List<Gtk.SourceCompletionProposal> ();
         if (result != null) {
             Json.Array? items = null;
             if (result.get_node_type () == Json.NodeType.ARRAY) {
@@ -89,18 +154,15 @@ public class Scratch.Plugins.Lsp.CompletionProvider : Object, Gtk.SourceCompleti
                         info = o.get_string_member ("detail");
                     }
 
-                    var item = new Gtk.SourceCompletionItem ();
-                    item.label = label;
-                    item.text = insert;
-                    item.info = info;
-                    proposals.prepend (item);
+                    var item = new Proposal (label, insert, info);
+                    all_proposals.add (item);
+                    store.append (item);
                     count++;
                 });
             }
         }
 
-        proposals.reverse ();
-        context.add_proposals (this, proposals, true);
+        return store;
     }
 }
 
@@ -153,19 +215,15 @@ public class Scratch.Plugins.Lsp.DocState : Object {
         error_tag = table.lookup ("lsp-error");
         if (error_tag == null) {
             error_tag = buffer.create_tag ("lsp-error", "underline", Pango.Underline.ERROR,
-                                           "underline-rgba", Gdk.RGBA () { red = 0.8, green = 0.1, blue = 0.1, alpha = 1.0 });
+                                           "underline-rgba", Gdk.RGBA () { red = 0.8f, green = 0.1f, blue = 0.1f, alpha = 1.0f });
             warning_tag = buffer.create_tag ("lsp-warning", "underline", Pango.Underline.ERROR,
-                                             "underline-rgba", Gdk.RGBA () { red = 0.85, green = 0.6, blue = 0.0, alpha = 1.0 });
+                                             "underline-rgba", Gdk.RGBA () { red = 0.85f, green = 0.6f, blue = 0.0f, alpha = 1.0f });
         } else {
             warning_tag = table.lookup ("lsp-warning");
         }
 
         provider = new CompletionProvider (this);
-        try {
-            doc.source_view.completion.add_provider (provider);
-        } catch (Error e) {
-            warning ("Could not add LSP completion provider: %s", e.message);
-        }
+        doc.source_view.completion.add_provider (provider);
 
         send_open ();
     }
@@ -267,12 +325,7 @@ public class Scratch.Plugins.Lsp.DocState : Object {
         buffer.changed.disconnect (on_changed);
         buffer.modified_changed.disconnect (on_modified_changed);
         if (provider != null) {
-            try {
-                doc.source_view.completion.remove_provider (provider);
-            } catch (Error e) {
-                debug (e.message);
-            }
-
+            doc.source_view.completion.remove_provider (provider);
             provider = null;
         }
     }
@@ -399,7 +452,11 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         plugins.hook_document.disconnect (on_document);
         Scratch.Services.Document.outline_factory = null;
         if (problems_button != null) {
-            problems_button.destroy ();
+            var parent = problems_button.get_parent () as Gtk.Box;
+            if (parent != null) {
+                parent.remove (problems_button);
+            }
+
             problems_button = null;
         }
 
@@ -476,16 +533,10 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         }
 
         doc.doc_closed.connect (() => on_closed (doc, key));
-        doc.source_view.key_press_event.connect ((e) => on_key (state, e));
-        doc.source_view.button_press_event.connect ((e) => on_click (state, e));
-        doc.source_view.motion_notify_event.connect ((e) => on_motion (state, e));
+        add_view_controllers (state);
         state.saved.connect (() => format_after_save.begin (state));
         state.buffer.insert_text.connect_after ((ref iter, text, len) => {
             on_inserted (state, iter, text);
-        });
-        doc.source_view.leave_notify_event.connect (() => {
-            hide_popover ();
-            return false;
         });
 
         session.ensure_ready.begin ((obj, res) => {
@@ -524,16 +575,14 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
 
     private void build_problems_button (Scratch.HeaderBar toolbar) {
         problems_label = new Gtk.Label ("");
-        problems_button = new Gtk.MenuButton () {
-            image = new Gtk.Image.from_icon_name ("dialog-warning-symbolic", Gtk.IconSize.MENU),
-            tooltip_text = _("Problems reported by the language server"),
-            no_show_all = true
-        };
         var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 3);
-        box.add (new Gtk.Image.from_icon_name ("dialog-warning-symbolic", Gtk.IconSize.MENU));
-        box.add (problems_label);
-        problems_button.remove (problems_button.get_child ());
-        problems_button.add (box);
+        box.append (new Gtk.Image.from_icon_name ("dialog-warning-symbolic"));
+        box.append (problems_label);
+        problems_button = new Gtk.MenuButton () {
+            child = box,
+            tooltip_text = _("Problems reported by the language server"),
+            visible = false
+        };
 
         problems_list = new Gtk.ListBox () {
             selection_mode = Gtk.SelectionMode.NONE
@@ -546,18 +595,18 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
             }
         });
 
-        var scrolled = new Gtk.ScrolledWindow (null, null) {
+        var scrolled = new Gtk.ScrolledWindow () {
             hscrollbar_policy = Gtk.PolicyType.NEVER,
             min_content_width = 420,
             max_content_height = 300,
-            propagate_natural_height = true
+            propagate_natural_height = true,
+            child = problems_list
         };
-        scrolled.add (problems_list);
-        scrolled.show_all ();
-        var pop = new Gtk.Popover (problems_button);
-        pop.add (scrolled);
+        var pop = new Gtk.Popover () {
+            child = scrolled
+        };
         problems_button.popover = pop;
-        toolbar.format_bar.add (problems_button);
+        toolbar.format_bar.append (problems_button);
         refresh_problems ();
     }
 
@@ -578,10 +627,12 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
             )) {
                 xalign = 0,
                 ellipsize = Pango.EllipsizeMode.END,
-                margin = 3
+                margin_top = 3,
+                margin_bottom = 3,
+                margin_start = 3,
+                margin_end = 3
             };
-            add (label);
-            show_all ();
+            child = label;
         }
     }
 
@@ -592,26 +643,26 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
 
         var doc = main_window.get_current_document ();
         DocState? state = doc != null && states.has_key (doc) ? states[doc] : null;
-        problems_list.foreach ((c) => c.destroy ());
+        problems_list.remove_all ();
         int errors = 0, warnings = 0;
         if (state != null) {
             state.count (out errors, out warnings);
             if (state.diagnostics != null) {
                 state.diagnostics.foreach_element ((a, i, n) => {
-                    problems_list.add (new ProblemRow (state, n.get_object ()));
+                    problems_list.append (new ProblemRow (state, n.get_object ()));
                 });
             }
         }
 
         if (errors + warnings == 0) {
-            problems_button.hide ();
+            problems_button.visible = false;
             return;
         }
 
         problems_label.label = "%d · %d".printf (errors, warnings);
         problems_button.tooltip_text = ngettext ("%d error", "%d errors", errors).printf (errors) + ", " +
                                         ngettext ("%d warning", "%d warnings", warnings).printf (warnings);
-        problems_button.show_all ();
+        problems_button.visible = true;
     }
 
     private void on_diagnostics (string uri, Json.Array list) {
@@ -622,35 +673,61 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         }
     }
 
-    private bool on_key (DocState state, Gdk.EventKey event) {
+    private void add_view_controllers (DocState state) {
+        var view = state.doc.source_view;
+
+        // Capture phase so that these run before the text view's own handling of the same events
+        var key_controller = new Gtk.EventControllerKey () {
+            propagation_phase = Gtk.PropagationPhase.CAPTURE
+        };
+        key_controller.key_pressed.connect ((keyval, keycode, mods) => on_key (state, keyval, mods));
+        view.add_controller (key_controller);
+
+        var click_gesture = new Gtk.GestureClick () {
+            button = Gdk.BUTTON_PRIMARY,
+            propagation_phase = Gtk.PropagationPhase.CAPTURE
+        };
+        click_gesture.pressed.connect ((n_press, x, y) => {
+            if (on_click (state, click_gesture.get_current_event_state (), x, y)) {
+                click_gesture.set_state (Gtk.EventSequenceState.CLAIMED);
+            }
+        });
+        view.add_controller (click_gesture);
+
+        var motion_controller = new Gtk.EventControllerMotion ();
+        motion_controller.motion.connect ((x, y) => on_motion (state, x, y));
+        motion_controller.leave.connect (hide_popover);
+        view.add_controller (motion_controller);
+    }
+
+    private bool on_key (DocState state, uint keyval, Gdk.ModifierType mods) {
         if (state.session == null || !state.session.ready) {
             return false;
         }
 
-        if (event.keyval == Gdk.Key.Escape) {
+        if (keyval == Gdk.Key.Escape) {
             hide_popover ();
             return false;
         }
 
-        var ctrl = (event.state & Gdk.ModifierType.CONTROL_MASK) != 0;
-        var alt = (event.state & Gdk.ModifierType.MOD1_MASK) != 0;
-        if (event.keyval == Gdk.Key.F2 && state.session.can_rename) {
+        var ctrl = (mods & Gdk.ModifierType.CONTROL_MASK) != 0;
+        var alt = (mods & Gdk.ModifierType.ALT_MASK) != 0;
+        if (keyval == Gdk.Key.F2 && state.session.can_rename) {
             start_rename (state);
             return true;
         }
 
-        if (ctrl && event.keyval == Gdk.Key.period && state.session.can_code_action) {
+        if (ctrl && keyval == Gdk.Key.period && state.session.can_code_action) {
             show_code_actions.begin (state);
             return true;
         }
 
-        if (ctrl && alt && (event.keyval == Gdk.Key.f || event.keyval == Gdk.Key.F) && state.session.can_format) {
+        if (ctrl && alt && (keyval == Gdk.Key.f || keyval == Gdk.Key.F) && state.session.can_format) {
             format_document.begin (state);
             return true;
         }
 
-        if (event.keyval == Gdk.Key.F12) {
-            var view = state.doc.source_view;
+        if (keyval == Gdk.Key.F12) {
             Gtk.TextIter iter;
             state.buffer.get_iter_at_mark (out iter, state.buffer.get_insert ());
             go_to_definition.begin (state, iter);
@@ -660,15 +737,14 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         return false;
     }
 
-    private bool on_click (DocState state, Gdk.EventButton event) {
-        if (state.session == null || !state.session.ready || event.button != 1 ||
-            (event.state & Gdk.ModifierType.CONTROL_MASK) == 0) {
+    private bool on_click (DocState state, Gdk.ModifierType mods, double x, double y) {
+        if (state.session == null || !state.session.ready || (mods & Gdk.ModifierType.CONTROL_MASK) == 0) {
             return false;
         }
 
         var view = state.doc.source_view;
         int bx, by;
-        view.window_to_buffer_coords (Gtk.TextWindowType.TEXT, (int) event.x, (int) event.y, out bx, out by);
+        view.window_to_buffer_coords (Gtk.TextWindowType.WIDGET, (int) x, (int) y, out bx, out by);
         Gtk.TextIter iter;
         view.get_iter_at_location (out iter, bx, by);
         go_to_definition.begin (state, iter);
@@ -715,7 +791,7 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         }
     }
 
-    private bool on_motion (DocState state, Gdk.EventMotion event) {
+    private void on_motion (DocState state, double motion_x, double motion_y) {
         hide_popover ();
         if (hover_timeout != 0) {
             Source.remove (hover_timeout);
@@ -723,24 +799,22 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         }
 
         if (state.session == null || !state.session.ready) {
-            return false;
+            return;
         }
 
-        var x = (int) event.x;
-        var y = (int) event.y;
+        var x = (int) motion_x;
+        var y = (int) motion_y;
         hover_timeout = Timeout.add (500, () => {
             hover_timeout = 0;
             show_hover.begin (state, x, y);
             return Source.REMOVE;
         });
-
-        return false;
     }
 
     private async void show_hover (DocState state, int x, int y) {
         var view = state.doc.source_view;
         int bx, by;
-        view.window_to_buffer_coords (Gtk.TextWindowType.TEXT, x, y, out bx, out by);
+        view.window_to_buffer_coords (Gtk.TextWindowType.WIDGET, x, y, out bx, out by);
         Gtk.TextIter iter;
         if (!view.get_iter_at_location (out iter, bx, by)) {
             return;
@@ -772,15 +846,20 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
 
     private void show_popover (Gtk.Widget view, Gdk.Rectangle at, string text, bool markup = false) {
         hide_popover ();
-        popover = new Gtk.Popover (view);
-        popover.modal = false;
-        popover.can_focus = false;
+        popover = new Gtk.Popover () {
+            autohide = false,
+            can_focus = false
+        };
+        popover.set_parent (view);
         var label = new Gtk.Label (null) {
             wrap = true,
             max_width_chars = 80,
             selectable = false,
             xalign = 0,
-            margin = 6
+            margin_top = 6,
+            margin_bottom = 6,
+            margin_start = 6,
+            margin_end = 6
         };
         if (markup) {
             label.set_markup (text);
@@ -788,9 +867,9 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
             label.label = text;
         }
 
-        popover.add (label);
+        popover.child = label;
         popover.pointing_to = at;
-        popover.show_all ();
+        popover.popup ();
     }
 
     private Gdk.Rectangle cursor_rectangle (DocState state) {
@@ -800,7 +879,7 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         Gdk.Rectangle rect;
         view.get_iter_location (iter, out rect);
         int wx, wy;
-        view.buffer_to_window_coords (Gtk.TextWindowType.TEXT, rect.x, rect.y, out wx, out wy);
+        view.buffer_to_window_coords (Gtk.TextWindowType.WIDGET, rect.x, rect.y, out wx, out wy);
         return Gdk.Rectangle () { x = wx, y = wy, width = 1, height = rect.height };
     }
 
@@ -928,26 +1007,25 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         hide_popover ();
         var entry = new Gtk.Entry () {
             text = start.get_text (end),
-            margin = 6,
+            margin_top = 6,
+            margin_bottom = 6,
+            margin_start = 6,
+            margin_end = 6,
             width_chars = 28
         };
-        var pop = new Gtk.Popover (view);
+        var pop = new Gtk.Popover ();
+        pop.set_parent (view);
         pop.pointing_to = cursor_rectangle (state);
-        pop.add (entry);
+        pop.child = entry;
         entry.activate.connect (() => {
             var name = entry.text;
-            pop.destroy ();
+            discard_popover (pop);
             if (name != "") {
                 rename.begin (state, iter, name);
             }
         });
-        pop.closed.connect (() => {
-            Idle.add (() => {
-                pop.destroy ();
-                return Source.REMOVE;
-            });
-        });
-        pop.show_all ();
+        pop.closed.connect (() => discard_popover (pop));
+        pop.popup ();
         entry.grab_focus ();
     }
 
@@ -1008,25 +1086,27 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
         result.get_array ().foreach_element ((a, i, n) => {
             var action = n.get_object ();
             var row = new Gtk.ListBoxRow ();
-            row.add (new Gtk.Label (action.get_string_member ("title")) { xalign = 0, margin = 6 });
+            row.child = new Gtk.Label (action.get_string_member ("title")) {
+                xalign = 0,
+                margin_top = 6,
+                margin_bottom = 6,
+                margin_start = 6,
+                margin_end = 6
+            };
             row.set_data<Json.Object> ("action", action);
-            list.add (row);
+            list.append (row);
         });
-        var pop = new Gtk.Popover (state.doc.source_view);
+        var pop = new Gtk.Popover ();
+        pop.set_parent (state.doc.source_view);
         pop.pointing_to = cursor_rectangle (state);
-        pop.add (list);
+        pop.child = list;
         list.row_activated.connect ((row) => {
             var action = row.get_data<Json.Object> ("action");
             pop.popdown ();
             run_code_action.begin (state, action);
         });
-        pop.closed.connect (() => {
-            Idle.add (() => {
-                pop.destroy ();
-                return Source.REMOVE;
-            });
-        });
-        pop.show_all ();
+        pop.closed.connect (() => discard_popover (pop));
+        pop.popup ();
     }
 
     private async void run_code_action (DocState state, Json.Object action) {
@@ -1095,9 +1175,21 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
 
     private void hide_popover () {
         if (popover != null) {
-            popover.destroy ();
+            discard_popover (popover);
             popover = null;
         }
+    }
+
+    /** A popover must be unparented from the view it was attached to; do it once its signal handlers are done. */
+    private static void discard_popover (Gtk.Popover pop) {
+        pop.popdown ();
+        Idle.add (() => {
+            if (pop.get_parent () != null) {
+                pop.unparent ();
+            }
+
+            return Source.REMOVE;
+        });
     }
 }
 

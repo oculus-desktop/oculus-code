@@ -22,15 +22,13 @@ public class Scratch.Plugins.Spell: Peas.ExtensionBase, Scratch.Services.Activat
 
     private GLib.Settings settings;
 
-    MainWindow window = null;
-
     private string lang_dict;
 
-#if SPELLLEGACY
-    Gtk.Spell? spell = null;
-#else
-    GtkSpell.Checker spell = null;
-#endif
+    // One adapter per source view, which are the objects libspelling checks a buffer with
+    private Gee.HashMap<Scratch.Widgets.SourceView, Spelling.TextBufferAdapter> adapters =
+        new Gee.HashMap<Scratch.Widgets.SourceView, Spelling.TextBufferAdapter> ();
+    private Spelling.Checker? checker = null;
+    private bool no_dictionaries_reported = false;
 
     public Object object {owned get; set construct;}
 
@@ -38,6 +36,7 @@ public class Scratch.Plugins.Spell: Peas.ExtensionBase, Scratch.Services.Activat
     }
 
     public void activate () {
+        Spelling.init ();
         settings = new GLib.Settings ("io.elementary.code.plugins.spell");
 
         // Restore the last dictionary used.
@@ -46,107 +45,97 @@ public class Scratch.Plugins.Spell: Peas.ExtensionBase, Scratch.Services.Activat
         settings.changed.connect (settings_changed);
 
         plugins = (Scratch.Services.Interface) object;
-        plugins.hook_document.connect ((d) => {
-            var view = d.source_view;
-
-            // Create spell object
-#if SPELLLEGACY
-            if (Gtk.Spell.get_from_text_view (view) == null) {
-                try {
-                    spell = new Gtk.Spell.attach (view, lang_dict);
-                } catch (Error e) {
-                    warning (e.message);
-                }
-#else
-            if (GtkSpell.Checker.get_from_text_view (view) == null) {
-                spell = new GtkSpell.Checker ();
-                try {
-                    bool exist_language = false;
-                    var language_list = GtkSpell.Checker.get_language_list ();
-                    foreach (var element in language_list) {
-                        if (lang_dict == element) {
-                            exist_language = true;
-                            spell.set_language (lang_dict);
-                            break;
-                        }
-                    }
-
-                    if (language_list.length () == 0) {
-                        // This fallback to the LC used but might fail.
-                        spell.set_language (null);
-
-                        var dialog = new Granite.MessageDialog (
-                            _("No Suitable Dictionaries Were Found"),
-                            _("Please install at least one [aspell] dictionary."),
-                            new ThemedIcon ("dialog-warning"),
-                            Gtk.ButtonsType.CLOSE
-                        );
-                        dialog.response.connect (() => {
-                            dialog.destroy ();
-                        });
-                        // The following code does not depend on the dialog response
-                        //so we can just show the dialog
-                        dialog.show ();
-                    } else if (!exist_language) {
-                        this.lang_dict = language_list.first ().data;
-                        spell.set_language (lang_dict);
-                    }
-
-                    spell.attach (view);
-                } catch (Error e) {
-                    warning (e.message);
-                }
-#endif
-                // Deactivate Spell checker when it is no longer needed
-                plugins.manager.extension_removed.connect ((info) => {
-                    if (info.get_module_name () == "spell")
-                        spell.detach ();
-                });
-
-                // Deactivate Spell checker when we are editing a code file
-                var source_buffer = (Gtk.SourceBuffer) d.source_view.buffer;
-                var lang = source_buffer.language;
-                if (lang != null && lang.id != "markdown") {
-                    spell.detach ();
-                }
-
-                // Detect language changed event
-                view.notify["language"].connect (() => language_changed_spell (view));
-
-                // Detect changes in language dictionaries in spell instance
-                spell.language_changed.connect ((lang_dict) => {
-                    this.lang_dict = lang_dict;
-                });
-
-            }
-        });
-
-        plugins.hook_window.connect ((w) => {
-            if (window != null) {
-                return;
-            }
-
-            window = w;
-            window.destroy.connect (save_settings);
-        });
-
+        plugins.hook_document.connect (on_hook_document);
     }
 
+    private Spelling.Checker? get_checker () {
+        if (checker != null) {
+            return checker;
+        }
 
+        var provider = Spelling.Provider.get_default ();
+        if (provider == null) {
+            return null;
+        }
 
-    private void language_changed_spell (Scratch.Widgets.SourceView view) {
-        if (view.language != null)
-            spell.detach ();
+        var languages = provider.list_languages ();
+        if (languages.get_n_items () == 0) {
+            if (!no_dictionaries_reported) {
+                no_dictionaries_reported = true;
+                var dialog = new Granite.MessageDialog (
+                    _("No Suitable Dictionaries Were Found"),
+                    _("Please install at least one [aspell] dictionary."),
+                    new ThemedIcon ("dialog-warning"),
+                    Gtk.ButtonsType.CLOSE
+                );
+                dialog.response.connect (() => {
+                    dialog.destroy ();
+                });
+                // The following code does not depend on the dialog response
+                //so we can just show the dialog
+                dialog.present ();
+            }
+
+            return null;
+        }
+
+        // Fall back to the provider's default if the saved dictionary is not installed
+        if (!provider.supports_language (lang_dict)) {
+            lang_dict = provider.get_default_code () ?? ((Spelling.Language) languages.get_item (0)).code;
+        }
+
+        checker = new Spelling.Checker (provider, lang_dict);
+        return checker;
+    }
+
+    private void on_hook_document (Scratch.Services.Document d) {
+        var view = d.source_view;
+        if (adapters.has_key (view)) {
+            return;
+        }
+
+        var spell_checker = get_checker ();
+        if (spell_checker == null) {
+            return;
+        }
+
+        var adapter = new Spelling.TextBufferAdapter ((GtkSource.Buffer) view.buffer, spell_checker);
+        adapter.language = lang_dict;
+        view.insert_action_group ("spelling", adapter);
+        view.extra_menu = adapter.get_menu_model ();
+        adapters[view] = adapter;
+
+        // Detect changes of dictionary in the adapter
+        adapter.notify["language"].connect (() => {
+            lang_dict = adapter.language;
+        });
+
+        // Only check prose: no spell checking when we are editing a code file
+        update_enabled (view);
+        view.notify["language"].connect (() => update_enabled (view));
+        d.doc_closed.connect (() => {
+            view.insert_action_group ("spelling", null);
+            adapters.unset (view);
+        });
+    }
+
+    private void update_enabled (Scratch.Widgets.SourceView view) {
+        var adapter = adapters[view];
+        if (adapter != null) {
+            var lang = ((GtkSource.Buffer) view.buffer).language;
+            adapter.enabled = (lang == null || lang.id == "markdown");
+        }
     }
 
     public void settings_changed () {
-        if (spell != null) {
-            try {
-                spell.set_language (settings.get_string ("language"));
-                lang_dict = settings.get_string ("language");
-            } catch (Error e) {
-                warning (e.message);
-            }
+        var language = settings.get_string ("language");
+        if (language == lang_dict) {
+            return;
+        }
+
+        lang_dict = language;
+        foreach (var adapter in adapters.values) {
+            adapter.language = lang_dict;
         }
     }
 
@@ -157,7 +146,14 @@ public class Scratch.Plugins.Spell: Peas.ExtensionBase, Scratch.Services.Activat
 
     public void deactivate () {
         save_settings ();
-        window.destroy.disconnect (save_settings);
+        plugins.hook_document.disconnect (on_hook_document);
+        settings.changed.disconnect (settings_changed);
+        foreach (var entry in adapters.entries) {
+            entry.key.insert_action_group ("spelling", null);
+            entry.value.enabled = false;
+        }
+
+        adapters.clear ();
     }
 
 }

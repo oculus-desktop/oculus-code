@@ -26,27 +26,34 @@ public class Code.FormatBar : Gtk.Box {
     private FormatBox tab_formatbox;
     private Granite.SwitchModelButton space_tab_modelbutton;
     private Gtk.Entry goto_entry;
-    private Gtk.InfoBar editorconfig_infobar;
+    private Gtk.Revealer editorconfig_infobar;
     private Gtk.ListBox lang_selection_listbox;
     private Gtk.MenuButton line_menubutton;
-    private Gtk.SourceLanguageManager manager;
+    private GtkSource.LanguageManager manager;
     private Gtk.SpinButton width_spinbutton;
     private LangEntry normal_entry;
 
     private unowned Scratch.Services.Document? doc = null;
 
     construct {
-        get_style_context ().add_class (Gtk.STYLE_CLASS_LINKED);
+        add_css_class ("linked");
 
-        manager = Gtk.SourceLanguageManager.get_default ();
+        manager = GtkSource.LanguageManager.get_default ();
 
-        editorconfig_infobar = new Gtk.InfoBar () {
+        var editorconfig_label = new Gtk.Label (_("Some settings set by EditorConfig file")) {
+            margin_top = 6,
+            margin_bottom = 6,
+            margin_start = 6,
+            margin_end = 6
+        };
+        editorconfig_label.add_css_class ("frame");
+
+        editorconfig_infobar = new Gtk.Revealer () {
             margin_top = 9,
             margin_end = 9,
-            margin_start = 9
+            margin_start = 9,
+            child = editorconfig_label
         };
-        editorconfig_infobar.get_content_area ().add (new Gtk.Label (_("Some settings set by EditorConfig file")));
-        editorconfig_infobar.get_style_context ().add_class (Gtk.STYLE_CLASS_FRAME);
 
         var autoindent_modelbutton = new Granite.SwitchModelButton (_("Automatic Indentation"));
 
@@ -65,19 +72,18 @@ public class Code.FormatBar : Gtk.Box {
             margin_end = 12,
             margin_start = 12,
         };
-        tab_box.add (width_label);
-        tab_box.add (width_spinbutton);
+        tab_box.append (width_label);
+        tab_box.append (width_spinbutton);
 
         var box = new Gtk.Box (VERTICAL, 0) {
             margin_bottom = 12
         };
-        box.add (editorconfig_infobar);
-        box.add (autoindent_modelbutton);
-        box.add (space_tab_modelbutton);
-        box.add (tab_box);
-        box.show_all ();
+        box.append (editorconfig_infobar);
+        box.append (autoindent_modelbutton);
+        box.append (space_tab_modelbutton);
+        box.append (tab_box);
 
-        var tab_popover = new Gtk.Popover (null) {
+        var tab_popover = new Gtk.Popover () {
             position = BOTTOM,
             child = box
         };
@@ -108,19 +114,22 @@ public class Code.FormatBar : Gtk.Box {
             return (((LangEntry) row).lang_name.down ().contains (lang_selection_filter.text.down ().strip ()));
         });
 
-        unowned SList<Gtk.RadioButton> group = null;
+        Gtk.CheckButton? group_leader = null;
         foreach (unowned string id in manager.get_language_ids ()) {
-            weak Gtk.SourceLanguage lang = manager.get_language (id);
-            var entry = new LangEntry (id, lang.name, group);
-            group = entry.get_radio_group ();
-            lang_selection_listbox.add (entry);
+            weak GtkSource.Language lang = manager.get_language (id);
+            var entry = new LangEntry (id, lang.name, group_leader);
+            if (group_leader == null) {
+                group_leader = entry.radio;
+            }
+
+            lang_selection_listbox.append (entry);
         }
 
-        normal_entry = new LangEntry (null, _("Plain Text"), group);
+        normal_entry = new LangEntry (null, _("Plain Text"), group_leader);
 
-        lang_selection_listbox.add (normal_entry);
+        lang_selection_listbox.append (normal_entry);
 
-        var lang_scrolled = new Gtk.ScrolledWindow (null, null) {
+        var lang_scrolled = new Gtk.ScrolledWindow () {
             child = lang_selection_listbox,
             hscrollbar_policy = NEVER,
             height_request = 350,
@@ -131,11 +140,10 @@ public class Code.FormatBar : Gtk.Box {
         };
 
         var popover_content = new Gtk.Box (VERTICAL, 0);
-        popover_content.add (lang_selection_filter);
-        popover_content.add (lang_scrolled);
-        popover_content.show_all ();
+        popover_content.append (lang_selection_filter);
+        popover_content.append (lang_scrolled);
 
-        var lang_popover = new Gtk.Popover (null) {
+        var lang_popover = new Gtk.Popover () {
             position = BOTTOM,
             child = popover_content
         };
@@ -160,11 +168,10 @@ public class Code.FormatBar : Gtk.Box {
             margin_start = 12,
             margin_end = 12
         };
-        line_box.add (goto_label);
-        line_box.add (goto_entry);
-        line_box.show_all ();
+        line_box.append (goto_label);
+        line_box.append (goto_entry);
 
-        var line_popover = new Gtk.Popover (null) {
+        var line_popover = new Gtk.Popover () {
             position = BOTTOM,
             child = line_box
         };
@@ -183,9 +190,9 @@ public class Code.FormatBar : Gtk.Box {
         );
 
         homogeneous = true;
-        add (tab_menubutton);
-        add (lang_menubutton);
-        add (line_menubutton);
+        append (tab_menubutton);
+        append (lang_menubutton);
+        append (line_menubutton);
 
         lang_selection_listbox.row_activated.connect ((row) => {
             var lang_entry = ((LangEntry) row);
@@ -233,7 +240,7 @@ public class Code.FormatBar : Gtk.Box {
     }
 
     public void activate_line_menubutton () {
-        line_menubutton.active = true;
+        line_menubutton.popup ();
     }
 
     private void select_language (LangEntry lang, bool update_source_view = true) {
@@ -256,7 +263,7 @@ public class Code.FormatBar : Gtk.Box {
             set_tab_width (Scratch.settings.get_int ("indent-width"));
         }
 
-        editorconfig_infobar.revealed = tab_style_set_by_editor_config || tab_width_set_by_editor_config;
+        editorconfig_infobar.reveal_child = tab_style_set_by_editor_config || tab_width_set_by_editor_config;
         space_tab_modelbutton.sensitive = !tab_style_set_by_editor_config;
     }
 
@@ -312,12 +319,12 @@ public class Code.FormatBar : Gtk.Box {
         var language = doc.source_view.language;
         if (language != null) {
             var lang_id = language.id;
-            lang_selection_listbox.get_children ().foreach ((child) => {
+            for (var child = lang_selection_listbox.get_first_child (); child != null; child = child.get_next_sibling ()) {
                 var lang_entry = ((LangEntry) child);
                 if (lang_entry.lang_id == lang_id) {
                     select_language (lang_entry, false);
                 }
-            });
+            }
         } else {
             select_language (normal_entry, false);
         }
@@ -339,7 +346,7 @@ public class Code.FormatBar : Gtk.Box {
         }
 
         construct {
-            var img = new Gtk.Image.from_icon_name (icon_name, SMALL_TOOLBAR);
+            var img = new Gtk.Image.from_icon_name (icon_name);
 
             label_widget = new Gtk.Label (null) {
                 ellipsize = END,
@@ -347,62 +354,63 @@ public class Code.FormatBar : Gtk.Box {
             };
 
             halign = CENTER;
-            add (img);
-            add (label_widget);
+            append (img);
+            append (label_widget);
         }
     }
 
     private class LangEntry : Gtk.ListBoxRow {
         public string? lang_id { get; construct; }
         public string lang_name { get; construct; }
-        public unowned SList<Gtk.RadioButton> group { get; construct; }
+        public Gtk.CheckButton? group_leader { get; construct; }
 
         public bool active {
             get {
-                return lang_radio.active;
+                return radio.active;
             }
 
             set {
-                lang_radio.active = value;
+                radio.active = value;
             }
         }
 
         public bool selected {
             get {
-                return lang_radio.active;
+                return radio.active;
             }
 
             set {
-                lang_radio.toggled.disconnect (radio_toggled);
-                lang_radio.active = value;
-                lang_radio.toggled.connect (radio_toggled);
+                radio.toggled.disconnect (radio_toggled);
+                radio.active = value;
+                radio.toggled.connect (radio_toggled);
             }
         }
 
-        private Gtk.RadioButton lang_radio;
-        public LangEntry (string? lang_id, string lang_name, SList<Gtk.RadioButton> group) {
-            Object (group: group, lang_id: lang_id, lang_name: lang_name);
-        }
+        public Gtk.CheckButton radio { get; private set; }
 
-        class construct {
-            set_css_name (Gtk.STYLE_CLASS_MENUITEM);
+        public LangEntry (string? lang_id, string lang_name, Gtk.CheckButton? group_leader) {
+            Object (group_leader: group_leader, lang_id: lang_id, lang_name: lang_name);
         }
 
         construct {
-            lang_radio = new Gtk.RadioButton.with_label (group, lang_name);
+            radio = new Gtk.CheckButton.with_label (lang_name) {
+                margin_top = 3,
+                margin_bottom = 3,
+                margin_start = 6,
+                margin_end = 6
+            };
+            if (group_leader != null) {
+                radio.group = group_leader;
+            }
 
-            add (lang_radio);
-            lang_radio.toggled.connect (radio_toggled);
+            child = radio;
+            radio.toggled.connect (radio_toggled);
         }
 
         private void radio_toggled () {
-            if (lang_radio.active) {
+            if (radio.active) {
                 activate ();
             }
-        }
-
-        public unowned SList<Gtk.RadioButton> get_radio_group () {
-            return lang_radio.get_group ();
         }
     }
 }

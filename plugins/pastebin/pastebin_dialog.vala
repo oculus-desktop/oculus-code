@@ -309,7 +309,7 @@ public class Scratch.Dialogs.PasteBinDialog : Granite.Dialog {
         grid.attach (private_check, 1, 3, 1, 1);
 
         var spinner = new Gtk.Spinner () {
-            active = true,
+            spinning = true,
             height_request = 32,
             valign = Gtk.Align.CENTER
         };
@@ -320,18 +320,16 @@ public class Scratch.Dialogs.PasteBinDialog : Granite.Dialog {
             margin_start = 12,
             margin_end = 12
         };
-        stack.add (grid);
-        stack.add (spinner);
+        stack.add_child (grid);
+        stack.add_child (spinner);
 
-        get_content_area ().add (stack);
+        get_content_area ().append (stack);
 
         close_button = (Gtk.Button)add_button (_("Cancel"), Gtk.ResponseType.CANCEL);
         upload_button = (Gtk.Button)add_button (_("Upload to Pastebin"), Gtk.ResponseType.OK);
-        upload_button.get_style_context ().add_class (Gtk.STYLE_CLASS_SUGGESTED_ACTION);
+        upload_button.add_css_class ("suggested-action");
 
         read_settings ();
-
-        show_all ();
 
         format_button.clicked.connect (format_button_clicked);
 
@@ -344,8 +342,9 @@ public class Scratch.Dialogs.PasteBinDialog : Granite.Dialog {
             destroy ();
         });
 
-        this.destroy.connect (() => {
+        close_request.connect (() => {
             write_settings ();
+            return false;
         });
     }
 
@@ -369,10 +368,10 @@ public class Scratch.Dialogs.PasteBinDialog : Granite.Dialog {
                 margin_end = 6
             };
 
-            languages_listbox.add (label);
+            languages_listbox.append (label);
         }
 
-        var languages_scrolled = new Gtk.ScrolledWindow (null, null) {
+        var languages_scrolled = new Gtk.ScrolledWindow () {
             hscrollbar_policy = Gtk.PolicyType.NEVER,
             height_request = 250,
             hexpand = true,
@@ -383,7 +382,7 @@ public class Scratch.Dialogs.PasteBinDialog : Granite.Dialog {
         var cancel_button = (Gtk.Button)format_dialog.add_button (_("Cancel"), Gtk.ResponseType.CANCEL);
 
         var select_button = (Gtk.Button)format_dialog.add_button (_("Select Format"), Gtk.ResponseType.OK);
-        select_button.get_style_context ().add_class (Gtk.STYLE_CLASS_SUGGESTED_ACTION);
+        select_button.add_css_class ("suggested-action");
         select_button.clicked.connect (select_button_clicked);
 
         var frame = new Gtk.Frame (null) {
@@ -392,10 +391,10 @@ public class Scratch.Dialogs.PasteBinDialog : Granite.Dialog {
             margin_start = 12,
             margin_end = 12
         };
-        frame.add (languages_scrolled);
+        frame.child = languages_scrolled;
 
-        format_dialog.get_content_area ().add (frame);
-        format_dialog.show_all ();
+        format_dialog.get_content_area ().append (frame);
+        format_dialog.present ();
 
         cancel_button.clicked.connect (() => {
             format_dialog.destroy ();
@@ -444,7 +443,7 @@ public class Scratch.Dialogs.PasteBinDialog : Granite.Dialog {
         var submit_result = submit_paste (out link);
 
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
-        stack.add (box);
+        stack.add_child (box);
 
         if (submit_result) {
             //paste successfully
@@ -453,15 +452,14 @@ public class Scratch.Dialogs.PasteBinDialog : Granite.Dialog {
                 margin_end = 25,
                 hexpand = false
             };
-            box.add (link_button);
+            box.append (link_button);
         } else {
             var err_label = new Gtk.Label (link) {
                 hexpand = false
             };
-            box.add (err_label);
+            box.append (err_label);
         }
 
-        box.show_all ();
         stack.visible_child = box;
     }
 

@@ -18,7 +18,7 @@
 * Boston, MA 02110-1301 USA
 */
 
-public class Scratch.MainWindow : Hdy.Window {
+public class Scratch.MainWindow : Gtk.ApplicationWindow {
     public const int FONT_SIZE_MAX = 72;
     public const int FONT_SIZE_MIN = 7;
 
@@ -158,11 +158,10 @@ public class Scratch.MainWindow : Hdy.Window {
     };
 
     private bool is_first_window;
-    private ulong color_scheme_listener_handler_id = 0;
 
     private Code.Terminal terminal;
     private Code.WelcomeView welcome_view;
-    private Gtk.Clipboard clipboard;
+    private Gdk.Clipboard clipboard;
     private Gtk.EventControllerKey key_controller;
     private Gtk.Paned hp1;
     private Gtk.Paned vp;
@@ -266,7 +265,11 @@ public class Scratch.MainWindow : Hdy.Window {
         }
 
         set_size_request (450, 400);
-        set_hide_titlebar_when_maximized (false);
+
+        // The header bars are part of the content (the sidebar has its own), so there is no window titlebar
+        titlebar = new Gtk.Label ("") {
+            visible = false
+        };
 
         var rect = Gdk.Rectangle ();
         Scratch.saved_state.get ("window-size", "(ii)", out rect.width, out rect.height);
@@ -278,15 +281,27 @@ public class Scratch.MainWindow : Hdy.Window {
         Scratch.settings.changed["follow-system-style"].connect (() => {
             update_style ();
         });
+        Scratch.settings.changed["prefer-dark-style"].connect (() => {
+            update_style ();
+        });
+        Granite.Settings.get_default ().notify["prefers-color-scheme"].connect (() => {
+            update_style ();
+        });
 
-        clipboard = Gtk.Clipboard.get_for_display (get_display (), Gdk.SELECTION_CLIPBOARD);
+        clipboard = get_display ().get_clipboard ();
 
         plugins = new Scratch.Services.PluginsManager ();
 
-        key_controller = new Gtk.EventControllerKey (this) {
-            propagation_phase = TARGET
+        key_controller = new Gtk.EventControllerKey () {
+            propagation_phase = CAPTURE
         };
         key_controller.key_pressed.connect (on_key_pressed);
+        ((Gtk.Widget) this).add_controller (key_controller);
+
+        close_request.connect (() => {
+            action_close_window ();
+            return true; // The window is destroyed (if at all) once any unsaved changes are handled
+        });
 
         // Set up layout
         init_layout ();
@@ -304,10 +319,6 @@ public class Scratch.MainWindow : Hdy.Window {
                 unfullscreen ();
                 break;
         }
-
-        // Show/Hide widgets
-        show_all ();
-
 
         // Create folder for unsaved documents
         create_unsaved_documents_directory ();
@@ -333,33 +344,13 @@ public class Scratch.MainWindow : Hdy.Window {
     }
 
     private void update_style () {
+        // Oculus (granite) apps follow the system style through gtk-application-prefer-dark-theme, not libadwaita
         var gtk_settings = Gtk.Settings.get_default ();
         if (Scratch.settings.get_boolean ("follow-system-style")) {
-            var system_prefers_dark = Granite.Settings.get_default ().prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
-            gtk_settings.gtk_application_prefer_dark_theme = system_prefers_dark;
-            connect_color_scheme_preference_listener ();
+            gtk_settings.gtk_application_prefer_dark_theme =
+                Granite.Settings.get_default ().prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
         } else {
-            disconnect_color_scheme_preference_listener ();
             gtk_settings.gtk_application_prefer_dark_theme = Scratch.settings.get_boolean ("prefer-dark-style");
-        }
-    }
-
-    private void connect_color_scheme_preference_listener () {
-        var gtk_settings = Gtk.Settings.get_default ();
-        var granite_settings = Granite.Settings.get_default ();
-
-        color_scheme_listener_handler_id = granite_settings.notify["prefers-color-scheme"].connect (() => {
-            gtk_settings.gtk_application_prefer_dark_theme = (
-                granite_settings.prefers_color_scheme == Granite.Settings.ColorScheme.DARK
-            );
-        });
-    }
-
-    private void disconnect_color_scheme_preference_listener () {
-        if (color_scheme_listener_handler_id != 0) {
-            var granite_settings = Granite.Settings.get_default ();
-            granite_settings.disconnect (color_scheme_listener_handler_id);
-            color_scheme_listener_handler_id = 0;
         }
     }
 
@@ -427,39 +418,34 @@ public class Scratch.MainWindow : Hdy.Window {
 
     private void init_layout () {
         toolbar = new Scratch.HeaderBar ();
-        toolbar.title = base_title;
 
         // SearchBar
         search_bar = new Scratch.Widgets.SearchBar (this);
         welcome_view = new Code.WelcomeView (this);
         document_view = new Scratch.Widgets.DocumentView (this);
         // Handle Drag-and-drop for files functionality on welcome screen
-        Gtk.TargetEntry target = {"text/uri-list", 0, 0};
-        Gtk.drag_dest_set (welcome_view, Gtk.DestDefaults.ALL, {target}, Gdk.DragAction.COPY);
-
-        welcome_view.drag_data_received.connect ((ctx, x, y, sel, info, time) => {
-            var uris = sel.get_uris ();
-            if (uris.length > 0) {
-                for (var i = 0; i < uris.length; i++) {
-                    string filename = uris[i];
-                    var file = File.new_for_uri (filename);
-                    bool is_folder;
-                    //TODO Handle folders dropped here
-                    if (Scratch.Services.FileHandler.can_open_file (file, out is_folder) && !is_folder) {
-                        document_view.open_document.begin (filename);
-                    }
+        var drop_target = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY);
+        drop_target.drop.connect ((value, x, y) => {
+            var file_list = (Gdk.FileList) value.get_boxed ();
+            var handled = false;
+            foreach (var file in file_list.get_files ()) {
+                bool is_folder;
+                //TODO Handle folders dropped here
+                if (Scratch.Services.FileHandler.can_open_file (file, out is_folder) && !is_folder) {
+                    document_view.open_document.begin (file.get_uri ());
+                    handled = true;
                 }
-
-                Gtk.drag_finish (ctx, true, false, time);
             }
+
+            return handled;
         });
+        welcome_view.add_controller (drop_target);
 
         sidebar = new Code.Sidebar ();
 
         folder_manager_view = new FolderManager.FileView (plugins);
 
         sidebar.add_tab (folder_manager_view);
-        folder_manager_view.show_all ();
 
         folder_manager_view.activate.connect ((path) => {
             var file = new Scratch.FolderManager.File (path);
@@ -487,19 +473,16 @@ public class Scratch.MainWindow : Hdy.Window {
         });
 
         terminal = new Code.Terminal () {
-            no_show_all = true,
             visible = false
         };
 
-        terminal.terminal.notify["is-focus"].connect (() => {
+        terminal.terminal.notify["has-focus"].connect (() => {
             on_terminal_focus_change ();
         });
 
-        var view_grid = new Gtk.Grid () {
-            orientation = Gtk.Orientation.VERTICAL
-        };
-        view_grid.add (search_bar);
-        view_grid.add (document_view);
+        var view_grid = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        view_grid.append (search_bar);
+        view_grid.append (document_view);
 
         content_stack = new Gtk.Stack () {
             hexpand = true,
@@ -507,34 +490,38 @@ public class Scratch.MainWindow : Hdy.Window {
             width_request = 200
         };
 
-        content_stack.add (view_grid);  // Must be added first to avoid terminal warnings
-        content_stack.add (welcome_view);
+        content_stack.add_child (view_grid);  // Must be added first to avoid terminal warnings
+        content_stack.add_child (welcome_view);
         content_stack.visible_child = view_grid; // Must be visible while restoring
 
         // The pane position is restored from settings
         vp = new Gtk.Paned (Gtk.Orientation.VERTICAL);
-        vp.pack1 (content_stack, true, false);
-        vp.pack2 (terminal, false, false);
+        vp.start_child = content_stack;
+        vp.resize_start_child = true;
+        vp.shrink_start_child = false;
+        vp.end_child = terminal;
+        vp.resize_end_child = false;
+        vp.shrink_end_child = false;
 
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        box.add (toolbar);
-        box.add (vp);
+        box.append (toolbar);
+        box.append (vp);
 
         hp1 = new Gtk.Paned (Gtk.Orientation.HORIZONTAL);
-        hp1.pack1 (sidebar, false, false);
-        hp1.pack2 (box, true, false);
+        hp1.start_child = sidebar;
+        hp1.resize_start_child = false;
+        hp1.shrink_start_child = false;
+        hp1.end_child = box;
+        hp1.resize_end_child = true;
+        hp1.shrink_end_child = false;
 
-        add (hp1);
-
-        var header_group = new Hdy.HeaderGroup ();
-        header_group.add_header_bar (sidebar.headerbar);
-        header_group.add_header_bar (toolbar);
+        child = hp1;
 
         var size_group = new Gtk.SizeGroup (Gtk.SizeGroupMode.VERTICAL);
         size_group.add_widget (sidebar.headerbar);
         size_group.add_widget (toolbar);
 
-        realize.connect (() => {
+        ((Gtk.Widget) this).realize.connect (() => {
             // Plugins hook
             HookFunc hook_func = () => {
                 plugins.hook_window (this);
@@ -623,7 +610,7 @@ public class Scratch.MainWindow : Hdy.Window {
     }
 
     private bool on_terminal_focus_change () {
-        var focused = terminal.terminal.is_focus;
+        var focused = terminal.terminal.has_focus;
         //<Control>r +- shift
         Utils.action_from_group (ACTION_SHOW_REPLACE, actions).set_enabled (!focused);
         Utils.action_from_group (ACTION_RESTORE_PROJECT_DOCS, actions).set_enabled (!focused);
@@ -725,11 +712,6 @@ public class Scratch.MainWindow : Hdy.Window {
 
         // propagate this event to child widgets
         return false;
-    }
-
-    protected override bool delete_event (Gdk.EventAny event) {
-        action_close_window ();
-        return true;
     }
 
     // Set sensitive property for 'delicate' Widgets/GtkActions while
@@ -838,16 +820,15 @@ public class Scratch.MainWindow : Hdy.Window {
             return;
         }
 
-        var state = get_window ().get_state ();
-        if (Gdk.WindowState.MAXIMIZED in state) {
+        if (maximized) {
             Scratch.saved_state.set_enum ("window-state", ScratchWindowState.MAXIMIZED);
-        } else if (Gdk.WindowState.FULLSCREEN in state) {
+        } else if (fullscreened) {
             Scratch.saved_state.set_enum ("window-state", ScratchWindowState.FULLSCREEN);
         } else {
             Scratch.saved_state.set_enum ("window-state", ScratchWindowState.NORMAL);
             // Save window size
             int width, height;
-            get_size (out width, out height);
+            get_default_size (out width, out height);
             Scratch.saved_state.set ("window-size", "(ii)", width, height);
         }
 
@@ -969,40 +950,44 @@ public class Scratch.MainWindow : Hdy.Window {
     }
 
     private void action_open () {
-        var all_files_filter = new Gtk.FileFilter ();
-        all_files_filter.set_filter_name (_("All files"));
+        var all_files_filter = new Gtk.FileFilter () {
+            name = _("All files")
+        };
         all_files_filter.add_pattern ("*");
 
-        var text_files_filter = new Gtk.FileFilter ();
-        text_files_filter.set_filter_name (_("Text files"));
+        var text_files_filter = new Gtk.FileFilter () {
+            name = _("Text files")
+        };
         text_files_filter.add_mime_type ("text/*");
 
-        var file_chooser = new Gtk.FileChooserNative (
-            _("Open some files"),
-            this,
-            Gtk.FileChooserAction.OPEN,
-            _("Open"),
-            _("Cancel")
-        );
-        file_chooser.add_filter (text_files_filter);
-        file_chooser.add_filter (all_files_filter);
-        file_chooser.select_multiple = true;
-        file_chooser.set_current_folder_uri (Utils.last_path ?? GLib.Environment.get_home_dir ());
+        var filters = new ListStore (typeof (Gtk.FileFilter));
+        filters.append (text_files_filter);
+        filters.append (all_files_filter);
 
-        file_chooser.response.connect ((res) => {
-            var uris = file_chooser.get_uris ();
-            file_chooser.destroy (); // Close now so it does not stay open during lengthy or failed loading
-            if (res == Gtk.ResponseType.ACCEPT) {
-                foreach (string uri in uris) {
+        var file_dialog = new Gtk.FileDialog () {
+            title = _("Open some files"),
+            accept_label = _("Open"),
+            filters = filters,
+            default_filter = text_files_filter,
+            initial_folder = Utils.last_path != null ?
+                File.new_for_uri (Utils.last_path) : File.new_for_path (GLib.Environment.get_home_dir ())
+        };
+
+        file_dialog.open_multiple.begin (this, null, (obj, res) => {
+            try {
+                var files = file_dialog.open_multiple.end (res);
+                for (uint i = 0; i < files.get_n_items (); i++) {
+                    var uri = ((File) files.get_item (i)).get_uri ();
                     // Update last visited path
                     Utils.last_path = Path.get_dirname (uri);
                     // Open the file
                     document_view.open_document.begin (uri);
                 }
+            } catch (Error e) {
+                // Cancelled or dismissed
+                debug ("Open files: %s", e.message);
             }
         });
-
-        file_chooser.show ();
     }
 
     private void action_open_in_new_window (SimpleAction action, Variant? param) {
@@ -1021,26 +1006,24 @@ public class Scratch.MainWindow : Hdy.Window {
     }
 
     private void choose_folder () {
-        var chooser = new Gtk.FileChooserNative (
-            "Select a folder.", this, Gtk.FileChooserAction.SELECT_FOLDER,
-            _("_Open"),
-            _("_Cancel")
-        );
+        var chooser = new Gtk.FileDialog () {
+            title = _("Select a folder."),
+            accept_label = _("Open")
+        };
 
-        chooser.select_multiple = true;
-
-        chooser.response.connect ((res) => {
-            var files = chooser.get_files ();
-            chooser.destroy ();
-            if (res == Gtk.ResponseType.ACCEPT) {
-                files.foreach ((glib_file) => {
+        chooser.select_multiple_folders.begin (this, null, (obj, res) => {
+            try {
+                var files = chooser.select_multiple_folders.end (res);
+                for (uint i = 0; i < files.get_n_items (); i++) {
+                    var glib_file = (File) files.get_item (i);
                     var foldermanager_file = new FolderManager.File (glib_file.get_path ());
                     folder_manager_view.open_folder (foldermanager_file);
-                });
+                }
+            } catch (Error e) {
+                // Cancelled or dismissed
+                debug ("Select folders: %s", e.message);
             }
         });
-
-        chooser.show ();
     }
 
     private void action_open_folder (SimpleAction action, Variant? param) {
@@ -1072,14 +1055,14 @@ public class Scratch.MainWindow : Hdy.Window {
         });
 
         while (!action_complete) {
-            clone_dialog.show ();
+            clone_dialog.present ();
             yield;
 
             if (!action_complete) {
                 Scratch.settings.set_string ("default-remote", clone_dialog.get_remote ());
                 Scratch.settings.set_string ("default-projects-folder", clone_dialog.get_projects_folder ());
                 //TODO Show more information re progress using Ggit callbacks
-                clone_dialog.hide ();
+                clone_dialog.visible = false;
 
                 var uri = clone_dialog.get_valid_source_repository_uri ();
                 var target = clone_dialog.get_valid_target ();
@@ -1117,7 +1100,7 @@ public class Scratch.MainWindow : Hdy.Window {
                         message_dialog.destroy ();
                         clone_repo.callback ();
                     });
-                    message_dialog.show ();
+                    message_dialog.present ();
                     yield;
                 }
             }
@@ -1190,12 +1173,20 @@ public class Scratch.MainWindow : Hdy.Window {
     }
 
     private void action_new_tab_from_clipboard () {
-        string text_from_clipboard = clipboard.wait_for_text ();
-        document_view.new_document_from_clipboard (text_from_clipboard);
+        clipboard.read_text_async.begin (null, (obj, res) => {
+            try {
+                var text_from_clipboard = clipboard.read_text_async.end (res);
+                if (text_from_clipboard != null) {
+                    document_view.new_document_from_clipboard (text_from_clipboard);
+                }
+            } catch (Error e) {
+                warning ("Could not read the clipboard: %s", e.message);
+            }
+        });
     }
 
     private void action_fullscreen () {
-        if (Gdk.WindowState.FULLSCREEN in get_window ().get_state ()) {
+        if (fullscreened) {
             unfullscreen ();
         } else {
             fullscreen ();
@@ -1441,7 +1432,7 @@ public class Scratch.MainWindow : Hdy.Window {
         terminal.visible = toggle_terminal_action.get_state ().get_boolean ();
 
         if (toggle_terminal_action.get_state ().get_boolean ()) {
-            terminal.grab_focus ();
+            terminal.terminal.grab_focus ();
         } else if (get_current_document () != null) {
             get_current_document ().focus ();
         }

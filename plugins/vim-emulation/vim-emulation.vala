@@ -55,11 +55,12 @@ public class Scratch.Plugins.VimEmulation : Peas.ExtensionBase, Scratch.Services
             this.views.add (view);
         });
         plugins.hook_window.connect ((w) => {
-            key_controller = new Gtk.EventControllerKey (w) {
+            key_controller = new Gtk.EventControllerKey () {
                 propagation_phase = CAPTURE
             };
 
             key_controller.key_pressed.connect (handle_key_press);
+            ((Gtk.Widget) w).add_controller (key_controller);
         });
     }
 
@@ -68,13 +69,12 @@ public class Scratch.Plugins.VimEmulation : Peas.ExtensionBase, Scratch.Services
     }
 
     private bool handle_key_press (
-        Gtk.EventController controller,
         uint keyval,
         uint keycode,
         Gdk.ModifierType state
     ) requires (view != null) {
 
-        if (!view.is_focus) {
+        if (!view.has_focus) {
             return false;
         }
 
@@ -179,7 +179,7 @@ public class Scratch.Plugins.VimEmulation : Peas.ExtensionBase, Scratch.Services
                 view.move_cursor (Gtk.MovementStep.PARAGRAPH_ENDS, 1, false);
                 break;
             case Gdk.Key.u:
-                view.undo ();
+                ((GtkSource.Buffer) view.buffer).undo ();
                 break;
             case Gdk.Key.H:
                 view.move_cursor (Gtk.MovementStep.BUFFER_ENDS, -1, false);

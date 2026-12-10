@@ -29,16 +29,16 @@ i18n = import('i18n')
 glib_dep = dependency('glib-2.0', version: '>=2.74.0')
 gio_unix_dep = dependency('gio-unix-2.0', version: '>=2.20')
 gee_dep = dependency('gee-0.8', version: '>=0.8.5')
-gtk_dep = dependency('gtk+-3.0', version: '>=3.6.0')
-granite_dep = dependency('granite', version: '>=6.0.0')
-handy_dep = dependency('libhandy-1', version: '>=0.90.0')
-gtksourceview_dep = dependency('gtksourceview-4')
+gtk_dep = dependency('gtk4', version: '>=4.10.0')
+granite_dep = dependency('granite-7', version: '>=7.7.0')
+adw_dep = dependency('libadwaita-1', version: '>=1.5')
+gtksourceview_dep = dependency('gtksourceview-5')
 peas_dep = dependency('libpeas-2')
 git_dep = dependency('libgit2-glib-1.0', version: '>=1.2.0')
 fontconfig_dep = dependency('fontconfig')
 pangofc_dep = dependency('pangoft2')
 posix_dep = meson.get_compiler('vala').find_library('posix')
-vte_dep = dependency('vte-2.91')
+ghostty_dep = dependency('ghostty-gtk-1', version: '>=0.1.0')
 
 code_resources = gnome.compile_resources(
     'code-resources', 'data/' + meson.project_name() + '.gresource.xml',
@@ -55,7 +55,7 @@ dependencies = [
     gee_dep,
     gtk_dep,
     granite_dep,
-    handy_dep,
+    adw_dep,
     gtksourceview_dep,
     peas_dep,
     git_dep,
@@ -63,7 +63,7 @@ dependencies = [
     pangofc_dep,
     posix_dep,
     vala_dep,
-    vte_dep
+    ghostty_dep
 ]
 
 git = find_program('git', required: false)
