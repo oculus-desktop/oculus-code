@@ -6,61 +6,42 @@ on:
       - opened
       - reopened
       - synchronize
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [stable, unstable, development-target]
+    runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/elementary/docker:${{ matrix.version }}
-
+      image: quay.io/fedora/fedora:45
     steps:
-    - uses: actions/checkout@v7
-    - name: Install Dependencies
-      run: |
-        apt update
-        apt install -y exuberant-ctags libeditorconfig-dev libgail-3-dev libgee-0.8-dev libgit2-glib-1.0-dev libgranite-dev libgtk-3-dev libgtksourceview-4-dev libgtkspell3-3-dev libhandy-1-dev libpeas-2-dev libsoup-3.0-dev libvala-dev libvte-2.91-dev meson valac polkitd libpolkit-gobject-1-dev
-    - name: Build
-      env:
-        DESTDIR: out
-      run: |
-        meson build
-        ninja -C build install
+      - uses: actions/checkout@v7
 
-  flatpak:
-    name: Flatpak
-    runs-on: ${{ matrix.configuration.runs-on }}
+      # granite-7 and libghostty-gtk come from the Oculus Pantheon repo, not Fedora
+      - name: Install Pantheon repo
+        run: |
+          dnf -y install skopeo
+          skopeo copy docker://ghcr.io/oculus-desktop/pantheon-repo:latest dir:/tmp/pantheon-repo
+          mkdir -p /localrepo
+          for layer in /tmp/pantheon-repo/*; do tar -xf "$layer" -C /localrepo 2>/dev/null || true; done
+          printf '[oculus-pantheon]\nname=Oculus Pantheon\nbaseurl=file:///localrepo/repo\nenabled=1\ngpgcheck=0\n' > /etc/yum.repos.d/oculus-pantheon.repo
 
-    strategy:
-      matrix:
-        configuration:
-          - arch: x86_64
-            runs-on: ubuntu-latest
-          - arch: aarch64
-            runs-on: ubuntu-24.04-arm
-      # Don't fail the whole workflow if one architecture fails
-      fail-fast: false
-
-    container:
-      image: ghcr.io/elementary/flatpak-platform/runtime:9.1-${{ matrix.configuration.arch }}
-      options: --privileged
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - name: Install build dependencies
+        run: |
+          dnf -y install meson ninja-build vala gcc gettext desktop-file-utils libappstream-glib \
+            pkgconfig'(gtk4)' pkgconfig'(granite-7)' pkgconfig'(libadwaita-1)' \
+            pkgconfig'(gtksourceview-5)' pkgconfig'(libspelling-1)' pkgconfig'(ghostty-gtk-1)' \
+            pkgconfig'(libpeas-2)' pkgconfig'(libgit2-glib-1.0)' pkgconfig'(gee-0.8)' \
+            pkgconfig'(json-glib-1.0)' pkgconfig'(libsoup-3.0)' pkgconfig'(fontconfig)' \
+            pkgconfig'(pangoft2)' vala-devel editorconfig-devel
 
       - name: Build
-        uses: flatpak/flatpak-github-actions/flatpak-builder@v6.8
-        with:
-          bundle: code.flatpak
-          manifest-path: com.oculusdesktop.code.yml
-          repository-name: appcenter
-          repository-url: https://flatpak.elementary.io/repo.flatpakrepo
-          cache-key: "flatpak-builder-${{ github.sha }}"
-          arch: ${{ matrix.configuration.arch }}
+        env:
+          DESTDIR: out
+        run: |
+          meson setup build --prefix=/usr
+          ninja -C build install
 
   lint:
     name: Lint
