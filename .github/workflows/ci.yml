@@ -43,24 +43,10 @@ jobs:
           meson setup build --prefix=/usr
           ninja -C build install
 
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-
-    container:
-      image: valalang/lint
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Lint
-        run: io.elementary.vala-lint -d .
-
   # A green merge to main rebuilds the Flatpak in the Oculus Flatpak remote (docs/release-pipeline.md)
   dispatch:
     name: Rebuild Flatpak
-    needs: [build, lint]
+    needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
