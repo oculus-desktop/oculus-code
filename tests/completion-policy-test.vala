@@ -36,6 +36,12 @@ int main () {
     check (Scratch.Services.CompletionPolicy.suggestion ("a\n\nb") == "a\n\nb", "a blank line in the middle stays");
     check (Scratch.Services.CompletionPolicy.suggestion ("\nrest") == "", "an answer that starts with a new line is empty");
     check (Scratch.Services.CompletionPolicy.suggestion ("1\n2\n3\n4", 3) == "1\n2\n3", "cut at the line limit");
+    check (Scratch.Services.CompletionPolicy.first_block ("a = 1\nb = 2\n\nc = 3") == "a = 1\nb = 2", "first block stops at a blank line");
+    check (Scratch.Services.CompletionPolicy.first_block ("a\nb") == "a\nb", "first block of a block without a blank line");
+    check (Scratch.Services.CompletionPolicy.is_blank_context ("", ""), "an empty file is blank context");
+    check (Scratch.Services.CompletionPolicy.is_blank_context ("  \n", "\n"), "only white space is blank context");
+    check (!Scratch.Services.CompletionPolicy.is_blank_context ("# note\n", ""), "a comment is context");
+    check (!Scratch.Services.CompletionPolicy.is_blank_context ("", "x = 1"), "text after the cursor is context");
     check (Scratch.Services.CompletionPolicy.first_line ("a = 1\nb = 2") == "a = 1", "first line of two");
     check (Scratch.Services.CompletionPolicy.first_line ("x") == "x", "first line of one");
 

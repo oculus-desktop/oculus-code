@@ -139,6 +139,13 @@ public class Scratch.Services.InlineCompletion : Object {
         var offset = cursor.get_offset ();
         string prefix, suffix;
         Scratch.Services.CompletionPolicy.window (view.buffer.text, offset, out prefix, out suffix);
+        // An empty file gives the model nothing to go on: it makes something up
+        if (Scratch.Services.CompletionPolicy.is_blank_context (prefix, suffix)) {
+            return;
+        }
+
+        // At the end of the file there is no text to stop at: ask for less and keep the first block
+        var at_end = suffix.strip () == "";
 
         cancellable = new Cancellable ();
         var cancel = cancellable;
@@ -148,14 +155,14 @@ public class Scratch.Services.InlineCompletion : Object {
                 model = yield client.find_completion_model (cancel);
             }
 
-            var answer = yield client.complete (model, prefix, suffix, 64, cancel);
+            var answer = yield client.complete (model, prefix, suffix, at_end ? 40 : 64, cancel);
             if (cancel.is_cancelled () || get_monotonic_time () - began > DROP_AFTER_US) {
                 return;
             }
 
             Gtk.TextIter now;
             view.buffer.get_iter_at_mark (out now, view.buffer.get_insert ());
-            var shown = Scratch.Services.CompletionPolicy.suggestion (answer);
+            var shown = Scratch.Services.CompletionPolicy.suggestion (at_end ? Scratch.Services.CompletionPolicy.first_block (answer) : answer);
             // With text after the cursor on its line, only the first line fits there
             if (!now.ends_line () && now.get_slice (end_of_line (now)).strip () != "") {
                 shown = Scratch.Services.CompletionPolicy.first_line (shown);

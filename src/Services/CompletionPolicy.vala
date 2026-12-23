@@ -47,6 +47,20 @@ namespace Scratch.Services.CompletionPolicy {
         return string.joinv ("\n", lines[0:count]);
     }
 
+    /**
+     * Cuts a suggestion at its first blank line. With nothing after the cursor the model has no end to stop at and runs
+     * on into unrelated code; the first block is what was asked for.
+     */
+    public string first_block (string suggestion) {
+        var cut = suggestion.index_of ("\n\n");
+        return cut >= 0 ? suggestion.substring (0, cut) : suggestion;
+    }
+
+    /** True when there is nothing to complete from: no text before and none after the cursor. */
+    public bool is_blank_context (string prefix, string suffix) {
+        return prefix.strip () == "" && suffix.strip () == "";
+    }
+
     /** The first line of a suggestion, for a cursor that has text after it on its line. */
     public string first_line (string suggestion) {
         var nl = suggestion.index_of_char ('\n');

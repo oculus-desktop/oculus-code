@@ -288,17 +288,28 @@ namespace Scratch.Widgets {
             };
             add_controller (key_controller);
             key_controller.key_pressed.connect ((kv, kc, state) => {
-                if (!is_focus () || !Gtk.accelerator_valid (kv, state)) {
+                if (!is_focus ()) {
+                    return false;
+                }
+
+                // Tab is not a valid accelerator for GTK, so the ghost text keys are checked before that test
+                if (ghost_text != "" && (state & Gtk.accelerator_get_default_mod_mask ()) == 0) {
+                    if (kv == Gdk.Key.Tab) {
+                        return accept_ghost_text ();
+                    }
+
+                    if (kv == Gdk.Key.Escape) {
+                        return dismiss_ghost_text ();
+                    }
+                }
+
+                if (!Gtk.accelerator_valid (kv, state)) {
                     return false;
                 }
 
                 var mods = (state & Gtk.accelerator_get_default_mod_mask ());
                 var accel = Gtk.accelerator_name (kv, mods);
                 switch (accel) {
-                    case "Tab":
-                        return accept_ghost_text ();
-                    case "Escape":
-                        return dismiss_ghost_text ();
                     case "F5":
                         sort_selected_lines ();
                         return true;
