@@ -91,15 +91,8 @@ public class Scratch.Services.InlineCompletion : Object {
 
         // A file that git ignores is never sent
         var repo = view.project != null ? view.project.monitored_repo : null;
-        if (repo != null) {
-            var relative = view.project.file.file.get_relative_path (view.location);
-            try {
-                if (relative != null && repo.path_is_ignored (relative)) {
-                    return false;
-                }
-            } catch (Error e) {
-                return false;
-            }
+        if (repo != null && Scratch.Services.CompletionPolicy.is_git_ignored (repo.git_repo, view.project.file.file, view.location)) {
+            return false;
         }
 
         return true;

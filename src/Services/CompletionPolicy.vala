@@ -40,4 +40,21 @@ namespace Scratch.Services.CompletionPolicy {
         prefix = text.substring (text.index_of_nth_char (from), text.index_of_nth_char (cursor) - text.index_of_nth_char (from));
         suffix = text.substring (text.index_of_nth_char (cursor), text.index_of_nth_char (to) - text.index_of_nth_char (cursor));
     }
+
+    /**
+     * True when git ignores the file. A file that cannot be placed in the project's repository, or whose status cannot
+     * be read, counts as ignored: when in doubt nothing is sent.
+     */
+    public bool is_git_ignored (Ggit.Repository repo, File project_root, File file) {
+        var relative = project_root.get_relative_path (file);
+        if (relative == null) {
+            return true;
+        }
+
+        try {
+            return repo.path_is_ignored (relative);
+        } catch (Error e) {
+            return true;
+        }
+    }
 }
