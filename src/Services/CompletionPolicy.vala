@@ -23,10 +23,34 @@ namespace Scratch.Services.CompletionPolicy {
             || name.contains ("credential") || name.has_suffix (".lock") || name == ".netrc";
     }
 
-    /** The first line of an answer, without trailing space. A completion is shown one line at a time. */
-    public string first_line (string answer) {
-        var nl = answer.index_of_char ('\n');
-        return (nl >= 0 ? answer.substring (0, nl) : answer).chomp ();
+    public const int MAX_LINES = 8;
+
+    /**
+     * What is shown of an answer: up to max_lines lines without trailing space and without trailing blank lines. An
+     * answer that starts with a new line is empty (the model has nothing for this line).
+     */
+    public string suggestion (string answer, int max_lines = MAX_LINES) {
+        if (answer.has_prefix ("\n")) {
+            return "";
+        }
+
+        string[] lines = {};
+        foreach (var line in answer.split ("\n")) {
+            lines += line.chomp ();
+        }
+
+        int count = int.min (lines.length, max_lines);
+        while (count > 0 && lines[count - 1] == "") {
+            count--;
+        }
+
+        return string.joinv ("\n", lines[0:count]);
+    }
+
+    /** The first line of a suggestion, for a cursor that has text after it on its line. */
+    public string first_line (string suggestion) {
+        var nl = suggestion.index_of_char ('\n');
+        return nl >= 0 ? suggestion.substring (0, nl) : suggestion;
     }
 
     /**

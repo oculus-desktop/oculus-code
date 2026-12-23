@@ -17,9 +17,14 @@ int main () {
     }
     check (!Scratch.Services.CompletionPolicy.is_excluded_name (null), "an unsaved document has no name and is allowed");
 
+    check (Scratch.Services.CompletionPolicy.suggestion ("a = 1\nb = 2") == "a = 1\nb = 2", "two lines stay two lines");
+    check (Scratch.Services.CompletionPolicy.suggestion ("return n   ") == "return n", "trailing space dropped");
+    check (Scratch.Services.CompletionPolicy.suggestion ("a\n\n\n") == "a", "trailing blank lines dropped");
+    check (Scratch.Services.CompletionPolicy.suggestion ("a\n\nb") == "a\n\nb", "a blank line in the middle stays");
+    check (Scratch.Services.CompletionPolicy.suggestion ("\nrest") == "", "an answer that starts with a new line is empty");
+    check (Scratch.Services.CompletionPolicy.suggestion ("1\n2\n3\n4", 3) == "1\n2\n3", "cut at the line limit");
     check (Scratch.Services.CompletionPolicy.first_line ("a = 1\nb = 2") == "a = 1", "first line of two");
-    check (Scratch.Services.CompletionPolicy.first_line ("return n   ") == "return n", "trailing space dropped");
-    check (Scratch.Services.CompletionPolicy.first_line ("\nrest") == "", "an answer that starts with a new line is empty");
+    check (Scratch.Services.CompletionPolicy.first_line ("x") == "x", "first line of one");
 
     // The window is cut around the cursor and counts characters, not bytes
     var text = string.nfill (3000, 'a') + "é" + string.nfill (3000, 'b');

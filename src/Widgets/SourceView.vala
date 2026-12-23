@@ -354,13 +354,50 @@ namespace Scratch.Widgets {
             buffer.get_iter_at_mark (out iter, buffer.get_insert ());
             Gdk.Rectangle rect;
             get_iter_location (iter, out rect);
-            var layout = create_pango_layout (_ghost_text);
+
             var color = get_color ();
             color.alpha = 0.5f;
+            var lines = _ghost_text.split ("\n");
+
+            // The first line continues the cursor's line
+            var first = create_pango_layout (lines[0]);
             snapshot.save ();
             snapshot.translate (Graphene.Point () { x = rect.x, y = rect.y });
-            snapshot.append_layout (layout, color);
+            snapshot.append_layout (first, color);
             snapshot.restore ();
+            if (lines.length == 1) {
+                return;
+            }
+
+            // The others are drawn over the lines below, from the start of the line, on the editor's own background
+            // so the code underneath does not show through
+            Gtk.TextIter line_start = iter;
+            line_start.set_line_offset (0);
+            Gdk.Rectangle start_rect;
+            get_iter_location (line_start, out start_rect);
+            var background = Gdk.RGBA () { red = 1f, green = 1f, blue = 1f, alpha = 1f };
+            var style = ((GtkSource.Buffer) buffer).style_scheme != null
+                ? ((GtkSource.Buffer) buffer).style_scheme.get_style ("text") : null;
+            if (style != null && style.background_set) {
+                background.parse (style.background);
+            }
+
+            var top = rect.y + rect.height;
+            snapshot.append_color (background, Graphene.Rect () {
+                origin = { start_rect.x, top },
+                size = { visible_rect_width (), rect.height * (lines.length - 1) }
+            });
+            var rest = create_pango_layout (string.joinv ("\n", lines[1:lines.length]));
+            snapshot.save ();
+            snapshot.translate (Graphene.Point () { x = start_rect.x, y = top });
+            snapshot.append_layout (rest, color);
+            snapshot.restore ();
+        }
+
+        private float visible_rect_width () {
+            Gdk.Rectangle visible;
+            get_visible_rect (out visible);
+            return visible.x + visible.width;
         }
 
         public override void size_allocate (int width, int height, int baseline) {

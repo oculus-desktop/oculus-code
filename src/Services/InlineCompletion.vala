@@ -115,6 +115,15 @@ public class Scratch.Services.InlineCompletion : Object {
         });
     }
 
+    private Gtk.TextIter end_of_line (Gtk.TextIter from) {
+        var end = from;
+        if (!end.ends_line ()) {
+            end.forward_to_line_end ();
+        }
+
+        return end;
+    }
+
     private async void request () {
         if (popup_shown || !view.is_focus () || view.buffer.has_selection || !may_send ()) {
             return;
@@ -141,9 +150,14 @@ public class Scratch.Services.InlineCompletion : Object {
 
             Gtk.TextIter now;
             view.buffer.get_iter_at_mark (out now, view.buffer.get_insert ());
-            var line = Scratch.Services.CompletionPolicy.first_line (answer);
-            if (now.get_offset () == offset && line != "") {
-                view.ghost_text = line;
+            var shown = Scratch.Services.CompletionPolicy.suggestion (answer);
+            // With text after the cursor on its line, only the first line fits there
+            if (!now.ends_line () && now.get_slice (end_of_line (now)).strip () != "") {
+                shown = Scratch.Services.CompletionPolicy.first_line (shown);
+            }
+
+            if (now.get_offset () == offset && shown != "") {
+                view.ghost_text = shown;
             }
         } catch (Marble.ModelsError.NO_MODEL e) {
             debug ("No completion model installed");
