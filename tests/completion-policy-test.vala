@@ -8,6 +8,19 @@ void check (bool ok, string what) {
     }
 }
 
+void make_supply (string root, string name, string type, string? online) {
+    var dir = Path.build_filename (root, name);
+    DirUtils.create_with_parents (dir, 0755);
+    try {
+        FileUtils.set_contents (Path.build_filename (dir, "type"), type + "\n");
+        if (online != null) {
+            FileUtils.set_contents (Path.build_filename (dir, "online"), online + "\n");
+        }
+    } catch (Error e) {
+        error ("%s", e.message);
+    }
+}
+
 int main () {
     foreach (var secret in new string[] { ".env", ".env.local", "server.PEM", "id_ed25519", "my-secret.txt", "AWS_Credentials.json", "Cargo.lock", "tls.key", ".netrc" }) {
         check (Scratch.Services.CompletionPolicy.is_excluded_name (secret), secret + " should be excluded");
@@ -35,6 +48,26 @@ int main () {
     check (suffix.char_count () == Scratch.Services.CompletionPolicy.SUFFIX_CHARS && suffix.has_prefix ("b"), "suffix is cut");
     Scratch.Services.CompletionPolicy.window ("short", 2, out prefix, out suffix);
     check (prefix == "sh" && suffix == "ort", "a short document is whole");
+
+    // Power source: the same rule as the model service
+    string sysfs;
+    try {
+        sysfs = DirUtils.make_tmp ("power-XXXXXX");
+    } catch (Error e) {
+        error ("%s", e.message);
+    }
+
+    check (!Scratch.Services.CompletionPolicy.on_battery (sysfs), "no supplies at all means mains (a desktop)");
+    make_supply (sysfs, "BAT0", "Battery", null);
+    check (Scratch.Services.CompletionPolicy.on_battery (sysfs), "a battery and no mains is battery");
+    make_supply (sysfs, "AC", "Mains", "0");
+    check (Scratch.Services.CompletionPolicy.on_battery (sysfs), "mains that is offline is battery");
+    make_supply (sysfs, "AC", "Mains", "1");
+    check (!Scratch.Services.CompletionPolicy.on_battery (sysfs), "mains that is online is mains");
+    Environment.set_variable ("OCULUS_MODELS_POWER", "battery", true);
+    check (Scratch.Services.CompletionPolicy.on_battery (sysfs), "OCULUS_MODELS_POWER=battery forces battery");
+    Environment.set_variable ("OCULUS_MODELS_POWER", "ac", true);
+    check (!Scratch.Services.CompletionPolicy.on_battery ("/nonexistent"), "OCULUS_MODELS_POWER=ac forces mains");
 
     if (failures == 0) {
         print ("OK\n");

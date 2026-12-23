@@ -91,6 +91,11 @@
       <summary>Autosave edited files</summary>
       <description>Autosave edited files.</description>
     </key>
+    <key name="completions-on-battery" type="b">
+      <default>true</default>
+      <summary>Suggest code completions while on battery</summary>
+      <description>Whether inline code completions from the local model service are requested while the computer runs on battery. They are only offered at all when AI is turned on in Settings.</description>
+    </key>
     <key name="smart-cut-copy" type="b">
       <default>true</default>
       <summary>CTRL+C and CTRL+X copy/cut the current line when no selection</summary>

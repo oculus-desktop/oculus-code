@@ -89,6 +89,11 @@ public class Scratch.Services.InlineCompletion : Object {
             return false;
         }
 
+        // On battery, only when the user allows it
+        if (!Scratch.settings.get_boolean ("completions-on-battery") && Scratch.Services.CompletionPolicy.on_battery ()) {
+            return false;
+        }
+
         // A file that git ignores is never sent
         var repo = view.project != null ? view.project.monitored_repo : null;
         if (repo != null && Scratch.Services.CompletionPolicy.is_git_ignored (repo.git_repo, view.project.file.file, view.location)) {

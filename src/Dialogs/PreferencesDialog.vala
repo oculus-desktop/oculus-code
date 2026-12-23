@@ -136,6 +136,17 @@ public class Scratch.Dialogs.Preferences : Granite.Dialog {
         editor_box.append (new SettingSwitch (_("Line width guide"), "show-right-margin"));
         editor_box.append (right_margin_position);
 
+        // Inline completions come from the local model service, so nothing of them shows while AI is off (Marble's AiGate)
+        var completions_box = new Gtk.Box (VERTICAL, 12);
+        completions_box.append (new Granite.HeaderLabel (_("Code completions")));
+        completions_box.append (new SettingSwitch (
+            _("Suggest while on battery"),
+            "completions-on-battery",
+            _("Completions run a model on this computer, which uses more power.")
+        ));
+        Marble.AiGate.get_default ().bind_property ("available", completions_box, "visible", SYNC_CREATE);
+        editor_box.append (completions_box);
+
 
         var application = ((Scratch.Application) (GLib.Application.get_default ()));
         var font_switch = new SettingSwitch (

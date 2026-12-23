@@ -81,4 +81,43 @@ namespace Scratch.Services.CompletionPolicy {
             return true;
         }
     }
+
+    /**
+     * True when the computer runs on battery. Same rule as the model service and Myna's policy (sysfs, not D-Bus): any
+     * mains supply that is online means mains, otherwise a battery means battery, and no battery means mains.
+     * OCULUS_MODELS_POWER=ac|battery forces the answer. `sysfs` is a parameter for the tests.
+     */
+    public bool on_battery (string sysfs = "/sys/class/power_supply") {
+        var forced = Environment.get_variable ("OCULUS_MODELS_POWER");
+        if (forced == "battery") {
+            return true;
+        }
+
+        if (forced == "ac") {
+            return false;
+        }
+
+        bool battery = false;
+        try {
+            var dir = Dir.open (sysfs);
+            string? name;
+            while ((name = dir.read_name ()) != null) {
+                string type = "";
+                string online = "";
+                try { FileUtils.get_contents (Path.build_filename (sysfs, name, "type"), out type); } catch (Error e) {}
+                try { FileUtils.get_contents (Path.build_filename (sysfs, name, "online"), out online); } catch (Error e) {}
+                type = type.strip ();
+                if (type == "Mains" && online.strip () == "1") {
+                    return false;
+                }
+
+                if (type == "Battery") {
+                    battery = true;
+                }
+            }
+        } catch (Error e) {
+        }
+
+        return battery;
+    }
 }
