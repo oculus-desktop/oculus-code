@@ -38,6 +38,9 @@ int main () {
     check (Scratch.Services.CompletionPolicy.suggestion ("1\n2\n3\n4", 3) == "1\n2\n3", "cut at the line limit");
     check (Scratch.Services.CompletionPolicy.first_block ("a = 1\nb = 2\n\nc = 3") == "a = 1\nb = 2", "first block stops at a blank line");
     check (Scratch.Services.CompletionPolicy.first_block ("a\nb") == "a\nb", "first block of a block without a blank line");
+    check (Scratch.Services.CompletionPolicy.whole_lines ("a\nb(c,", true) == "a", "a cut last line is dropped");
+    check (Scratch.Services.CompletionPolicy.whole_lines ("def power(a,", true) == "", "a single cut line leaves nothing");
+    check (Scratch.Services.CompletionPolicy.whole_lines ("a\nb", false) == "a\nb", "a finished answer is kept");
     check (Scratch.Services.CompletionPolicy.is_blank_context ("", ""), "an empty file is blank context");
     check (Scratch.Services.CompletionPolicy.is_blank_context ("  \n", "\n"), "only white space is blank context");
     check (!Scratch.Services.CompletionPolicy.is_blank_context ("# note\n", ""), "a comment is context");

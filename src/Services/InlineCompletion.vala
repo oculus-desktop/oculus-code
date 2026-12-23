@@ -155,13 +155,15 @@ public class Scratch.Services.InlineCompletion : Object {
                 model = yield client.find_completion_model (cancel);
             }
 
-            var answer = yield client.complete (model, prefix, suffix, at_end ? 40 : 64, cancel);
+            bool cut;
+            var answer = yield client.complete_marked (model, prefix, suffix, at_end ? 40 : 64, cancel, out cut);
             if (cancel.is_cancelled () || get_monotonic_time () - began > DROP_AFTER_US) {
                 return;
             }
 
             Gtk.TextIter now;
             view.buffer.get_iter_at_mark (out now, view.buffer.get_insert ());
+            answer = Scratch.Services.CompletionPolicy.whole_lines (answer, cut);
             var shown = Scratch.Services.CompletionPolicy.suggestion (at_end ? Scratch.Services.CompletionPolicy.first_block (answer) : answer);
             // With text after the cursor on its line, only the first line fits there
             if (!now.ends_line () && now.get_slice (end_of_line (now)).strip () != "") {

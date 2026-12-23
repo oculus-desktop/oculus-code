@@ -48,6 +48,19 @@ namespace Scratch.Services.CompletionPolicy {
     }
 
     /**
+     * When the model ran out of tokens (`cut`), its last line may be half written ("def power(a,"): drop it and keep the
+     * whole lines before it. Nothing is left when it was only one line.
+     */
+    public string whole_lines (string suggestion, bool cut) {
+        if (!cut) {
+            return suggestion;
+        }
+
+        var last = suggestion.last_index_of_char ('\n');
+        return last < 0 ? "" : suggestion.substring (0, last);
+    }
+
+    /**
      * Cuts a suggestion at its first blank line. With nothing after the cursor the model has no end to stop at and runs
      * on into unrelated code; the first block is what was asked for.
      */
