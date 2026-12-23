@@ -40,6 +40,19 @@ namespace Scratch.Widgets {
         private GitGutterRenderer git_diff_gutter_renderer;
         private NavMarkGutterRenderer navmark_gutter_renderer;
         private Gtk.EventControllerKey key_controller;
+        private Scratch.Services.InlineCompletion? inline_completion = null;
+
+        // Grey suggestion drawn after the cursor (inline completions); set by InlineCompletion
+        private string _ghost_text = "";
+        public string ghost_text {
+            get { return _ghost_text; }
+            set {
+                if (_ghost_text != value) {
+                    _ghost_text = value;
+                    queue_draw ();
+                }
+            }
+        }
 
         private const uint THROTTLE_MS = 400;
 
@@ -135,6 +148,8 @@ namespace Scratch.Widgets {
 
             source_buffer.tag_table.add (error_tag);
             source_buffer.tag_table.add (warning_tag);
+
+            inline_completion = new Scratch.Services.InlineCompletion (this);
 
             restore_settings ();
             settings.changed.connect (restore_settings);
@@ -280,6 +295,10 @@ namespace Scratch.Widgets {
                 var mods = (state & Gtk.accelerator_get_default_mod_mask ());
                 var accel = Gtk.accelerator_name (kv, mods);
                 switch (accel) {
+                    case "Tab":
+                        return accept_ghost_text ();
+                    case "Escape":
+                        return dismiss_ghost_text ();
                     case "F5":
                         sort_selected_lines ();
                         return true;
@@ -311,6 +330,37 @@ namespace Scratch.Widgets {
                     update_font ();
                 }
             });
+        }
+
+        public bool accept_ghost_text () {
+            return inline_completion != null && inline_completion.accept ();
+        }
+
+        public bool dismiss_ghost_text () {
+            if (inline_completion == null || ghost_text == "") {
+                return false;
+            }
+            inline_completion.clear ();
+            return true;
+        }
+
+        public override void snapshot_layer (Gtk.TextViewLayer layer, Gtk.Snapshot snapshot) {
+            base.snapshot_layer (layer, snapshot);
+            if (layer != Gtk.TextViewLayer.ABOVE_TEXT || _ghost_text == "") {
+                return;
+            }
+
+            Gtk.TextIter iter;
+            buffer.get_iter_at_mark (out iter, buffer.get_insert ());
+            Gdk.Rectangle rect;
+            get_iter_location (iter, out rect);
+            var layout = create_pango_layout (_ghost_text);
+            var color = get_color ();
+            color.alpha = 0.5f;
+            snapshot.save ();
+            snapshot.translate (Graphene.Point () { x = rect.x, y = rect.y });
+            snapshot.append_layout (layout, color);
+            snapshot.restore ();
         }
 
         public override void size_allocate (int width, int height, int baseline) {
