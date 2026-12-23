@@ -38,6 +38,8 @@ code_files = files(
     'Services/CommentToggler.vala',
     'Services/Document.vala',
     'Services/DocumentManager.vala',
+    'Services/InlineCompletion.vala',
+    'Services/CompletionPolicy.vala',
     'Services/FileHandler.vala',
     'Services/GitManager.vala',
     'Services/HostExec.vala',

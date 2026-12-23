@@ -20,6 +20,10 @@ finish-args:
   - '--talk-name=org.freedesktop.secrets'
   - '--talk-name=org.gnome.SettingsDaemon'
   - '--talk-name=io.elementary.Contractor'
+  # Inline code completions: the desktop's model service over its private socket (no network), and the permission to start
+  # it when AI is on (Marble's AiGate). Nothing is shown when AI is off.
+  - '--filesystem=xdg-run/oculus-models'
+  - '--talk-name=com.oculusdesktop.Models1'
 
   - '--metadata=X-DConf=migrate-path=/com/oculusdesktop/code/'
 cleanup:

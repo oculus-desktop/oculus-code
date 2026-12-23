@@ -39,6 +39,7 @@ fontconfig_dep = dependency('fontconfig')
 pangofc_dep = dependency('pangoft2')
 posix_dep = meson.get_compiler('vala').find_library('posix')
 ghostty_dep = dependency('ghostty-gtk-1', version: '>=0.1.0')
+marble_dep = dependency('marble-core-1')
 
 code_resources = gnome.compile_resources(
     'code-resources', 'data/' + meson.project_name() + '.gresource.xml',
@@ -63,7 +64,8 @@ dependencies = [
     pangofc_dep,
     posix_dep,
     vala_dep,
-    ghostty_dep
+    ghostty_dep,
+    marble_dep
 ]
 
 git = find_program('git', required: false)
