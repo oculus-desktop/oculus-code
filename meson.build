@@ -40,6 +40,7 @@ pangofc_dep = dependency('pangoft2')
 posix_dep = meson.get_compiler('vala').find_library('posix')
 ghostty_dep = dependency('ghostty-gtk-1', version: '>=0.1.0')
 marble_dep = dependency('marble-core-1')
+json_dep = dependency('json-glib-1.0') # Marble's vapi names Json types
 
 code_resources = gnome.compile_resources(
     'code-resources', 'data/' + meson.project_name() + '.gresource.xml',
@@ -65,7 +66,8 @@ dependencies = [
     posix_dep,
     vala_dep,
     ghostty_dep,
-    marble_dep
+    marble_dep,
+    json_dep
 ]
 
 git = find_program('git', required: false)
@@ -117,3 +119,11 @@ endif
 subdir('po')
 
 gnome.post_install(glib_compile_schemas: true)
+
+# Every model action is a Marble tool (ADR 0041): Marble's lint finds app code that reacts to model output on its own. Code has no
+# Ask pane: its only model use is inline completions (a separate local, read-only path the lint allows), and this keeps it so.
+no_app_actions = find_program('check-no-app-actions', required: false)
+if no_app_actions.found()
+    test('no-app-actions', no_app_actions, args: [meson.project_source_root() / 'src', meson.project_source_root() / 'plugins'],
+        workdir: meson.project_source_root())
+endif
