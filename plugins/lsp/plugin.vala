@@ -427,7 +427,8 @@ public class Scratch.Plugins.Lsp.Plugin : Peas.ExtensionBase, Scratch.Services.A
 
     public void activate () {
         plugins = (Scratch.Services.Interface) object;
-        var path = Path.build_filename (Constants.PLUGINDIR, "lsp", "lsp-servers.json");
+        // Beside the module, wherever it was loaded from
+        var path = Path.build_filename (plugin_info.get_data_dir (), "lsp-servers.json");
         registry = new Registry (path);
         plugins.hook_window.connect ((w) => {
             main_window = w;

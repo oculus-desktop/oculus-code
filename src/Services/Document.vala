@@ -1369,6 +1369,11 @@ namespace Scratch.Services {
                 if (outline != null) {
                     outline_widget_pane.end_child = outline.get_widget ();
                     Idle.add (() => {
+                        // Hidden again before this ran
+                        if (outline == null) {
+                            return Source.REMOVE;
+                        }
+
                         set_outline_width (doc_view.outline_width);
                         outline_widget_pane.notify["position"].connect (sync_outline_width);
                         if (!tab.loading) {

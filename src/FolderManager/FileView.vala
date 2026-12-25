@@ -80,7 +80,8 @@ public class Scratch.FolderManager.FileView : Marble.SourceList, Code.PaneSwitch
         insert_action_group (ACTION_GROUP, actions);
 
         realize.connect (() => {
-            toplevel_action_group = get_root () as ActionGroup;
+            // The window's "win." actions are a group of their own, not the ones GTK's window carries itself
+            toplevel_action_group = ((MainWindow) get_root ()).actions;
             assert_nonnull (toplevel_action_group);
         });
 
@@ -653,6 +654,11 @@ public class Scratch.FolderManager.FileView : Marble.SourceList, Code.PaneSwitch
 
             folder_root.expanded = expand;
             folder_root.closed.connect (() => {
+                // Trashing a project closes it, and then its folder monitor reports the deletion too
+                if (folder_root.parent == null) {
+                    return;
+                }
+
                 toplevel_action_group.activate_action (MainWindow.ACTION_CLOSE_PROJECT_DOCS, new Variant.string (folder_root.path));
                 root.remove (folder_root);
                 foreach (var child in root.children) {

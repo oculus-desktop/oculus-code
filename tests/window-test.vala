@@ -409,6 +409,40 @@ private static void paths_are_told_apart () {
     assert_cmpstr (Scratch.Utils.replace_home_with_tilde ("/opt/x"), EQ, "/opt/x");
 }
 
+/** Each case starts in a window without tabs, however the one before it ended. */
+private class Scenario : Object {
+    private TestFunc body;
+
+    public Scenario (owned TestFunc body) {
+        this.body = (owned) body;
+    }
+
+    // GTest hands all three the same target, so they are methods of one object
+    public void set_up (void* fixture) {
+        settle ();
+    }
+
+    public void run (void* fixture) {
+        body ();
+    }
+
+    public void tear_down (void* fixture) {
+        close_all ();
+    }
+}
+
+private static Gee.ArrayList<Scenario> scenarios;
+
+private static void add_case (TestSuite suite, string name, owned TestFunc body) {
+    if (scenarios == null) {
+        scenarios = new Gee.ArrayList<Scenario> ();
+    }
+
+    var scenario = new Scenario ((owned) body);
+    scenarios.add (scenario);
+    suite.add (new TestCase (name, scenario.set_up, scenario.run, scenario.tear_down));
+}
+
 public static int main (string[] args) {
     try {
         root = DirUtils.make_tmp ("code-test-XXXXXX");
@@ -422,14 +456,29 @@ public static int main (string[] args) {
     Environment.set_variable ("XDG_CONFIG_HOME", root + "/home/config", true);
     Environment.set_variable ("XDG_CACHE_HOME", root + "/home/cache", true);
 
+    // A session bus of the test's own: nothing of the desktop's is reached or started
+    // Bringing the bus up also forgets the display, which is still wanted
+    var display = Environment.get_variable ("DISPLAY");
+    var bus = new TestDBus (TestDBusFlags.NONE);
+    bus.up ();
+    // The same one stands in for the system bus: the machine's own is not for tests either
+    Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", bus.get_bus_address (), true);
+    if (display != null) {
+        Environment.set_variable ("DISPLAY", display, true);
+    }
+
+
     if (!Gtk.init_check ()) {
         return 77;
     }
 
     Test.init (ref args);
-    // Theme, portal and plugin warnings of a bare test session are not failures; criticals still are
-    Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
+    // Theme, portal and plugin warnings of a bare test session are not failures; criticals still are.
+    // Granite asks the desktop for the colour scheme once, and says so loudly when there is no desktop to ask
+    Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR);
     Granite.init ();
+    Granite.Settings.get_default ();
+    Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
 
     app = new Scratch.Application ();
     app.flags |= ApplicationFlags.NON_UNIQUE;
@@ -443,23 +492,38 @@ public static int main (string[] args) {
     window.present ();
     settle (300);
 
-    Test.add_func ("/documents/open", opens_a_file_and_names_the_window);
-    Test.add_func ("/documents/save", edits_reach_the_disk_on_save);
-    Test.add_func ("/documents/autosave", autosave_writes_without_being_asked);
-    Test.add_func ("/documents/close-while-saving", closes_a_tab_while_it_is_saving);
-    Test.add_func ("/documents/case-and-comments", changes_case_and_toggles_comments);
-    Test.add_func ("/documents/block-comments", block_comments_for_languages_without_line_comments);
-    Test.add_func ("/documents/undo-duplicate-clear", undo_redo_duplicate_and_clear_lines);
-    Test.add_func ("/documents/trailing-spaces", trailing_spaces_are_stripped);
-    Test.add_func ("/documents/find", finds_and_steps_through_matches);
-    Test.add_func ("/documents/tabs", moves_between_tabs_and_closes_them);
-    Test.add_func ("/documents/new-tab", a_new_tab_is_an_unsaved_file);
-    Test.add_func ("/window/zoom", zoom_stays_within_limits);
-    Test.add_func ("/window/sidebar", toggles_the_sidebar);
-    Test.add_func ("/project/git", a_git_project_in_the_sidebar);
-    Test.add_func ("/project/files", files_the_sidebar_offers);
-    Test.add_func ("/utils/paths", paths_are_told_apart);
+    var documents_suite = new TestSuite ("documents");
+    add_case (documents_suite, "open", opens_a_file_and_names_the_window);
+    add_case (documents_suite, "save", edits_reach_the_disk_on_save);
+    add_case (documents_suite, "autosave", autosave_writes_without_being_asked);
+    add_case (documents_suite, "close-while-saving", closes_a_tab_while_it_is_saving);
+    add_case (documents_suite, "case-and-comments", changes_case_and_toggles_comments);
+    add_case (documents_suite, "block-comments", block_comments_for_languages_without_line_comments);
+    add_case (documents_suite, "undo-duplicate-clear", undo_redo_duplicate_and_clear_lines);
+    add_case (documents_suite, "trailing-spaces", trailing_spaces_are_stripped);
+    add_case (documents_suite, "find", finds_and_steps_through_matches);
+    add_case (documents_suite, "tabs", moves_between_tabs_and_closes_them);
+    add_case (documents_suite, "new-tab", a_new_tab_is_an_unsaved_file);
+    TestSuite.get_root ().add_suite ((owned) documents_suite);
+    var window_suite = new TestSuite ("window");
+    add_case (window_suite, "zoom", zoom_stays_within_limits);
+    add_case (window_suite, "sidebar", toggles_the_sidebar);
+    TestSuite.get_root ().add_suite ((owned) window_suite);
+    var project_suite = new TestSuite ("project");
+    add_case (project_suite, "git", a_git_project_in_the_sidebar);
+    add_case (project_suite, "files", files_the_sidebar_offers);
+    TestSuite.get_root ().add_suite ((owned) project_suite);
+    var utils_suite = new TestSuite ("utils");
+    add_case (utils_suite, "paths", paths_are_told_apart);
+    TestSuite.get_root ().add_suite ((owned) utils_suite);
     var result = Test.run ();
     window.destroy ();
+    try {
+        Bus.get_sync (BusType.SESSION).exit_on_close = false;
+    } catch (IOError e) {
+        error ("%s", e.message);
+    }
+
+    bus.stop ();
     return result;
 }

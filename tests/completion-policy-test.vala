@@ -1,13 +1,4 @@
 // What inline completions may send (src/Services/CompletionPolicy.vala). No GUI.
-int failures = 0;
-
-void check (bool ok, string what) {
-    if (!ok) {
-        stderr.printf ("FAIL: %s\n", what);
-        failures++;
-    }
-}
-
 void make_supply (string root, string name, string type, string? online) {
     var dir = Path.build_filename (root, name);
     DirUtils.create_with_parents (dir, 0755);
@@ -21,65 +12,117 @@ void make_supply (string root, string name, string type, string? online) {
     }
 }
 
-int main () {
+void excluded_names () {
     foreach (var secret in new string[] { ".env", ".env.local", "server.PEM", "id_ed25519", "my-secret.txt", "AWS_Credentials.json", "Cargo.lock", "tls.key", ".netrc" }) {
-        check (Scratch.Services.CompletionPolicy.is_excluded_name (secret), secret + " should be excluded");
+        Test.message ("%s should be excluded", secret);
+        assert_true (Scratch.Services.CompletionPolicy.is_excluded_name (secret));
     }
     foreach (var fine in new string[] { "main.vala", "environment.py", "README.md", "keyboard.c", "idle.py" }) {
-        check (!Scratch.Services.CompletionPolicy.is_excluded_name (fine), fine + " should be allowed");
+        Test.message ("%s should be allowed", fine);
+        assert_false (Scratch.Services.CompletionPolicy.is_excluded_name (fine));
     }
-    check (!Scratch.Services.CompletionPolicy.is_excluded_name (null), "an unsaved document has no name and is allowed");
+    // An unsaved document has no name and is allowed
+    assert_false (Scratch.Services.CompletionPolicy.is_excluded_name (null));
+}
 
-    check (Scratch.Services.CompletionPolicy.suggestion ("a = 1\nb = 2") == "a = 1\nb = 2", "two lines stay two lines");
-    check (Scratch.Services.CompletionPolicy.suggestion ("return n   ") == "return n", "trailing space dropped");
-    check (Scratch.Services.CompletionPolicy.suggestion ("a\n\n\n") == "a", "trailing blank lines dropped");
-    check (Scratch.Services.CompletionPolicy.suggestion ("a\n\nb") == "a\n\nb", "a blank line in the middle stays");
-    check (Scratch.Services.CompletionPolicy.suggestion ("\nrest") == "", "an answer that starts with a new line is empty");
-    check (Scratch.Services.CompletionPolicy.suggestion ("1\n2\n3\n4", 3) == "1\n2\n3", "cut at the line limit");
-    check (Scratch.Services.CompletionPolicy.first_block ("a = 1\nb = 2\n\nc = 3") == "a = 1\nb = 2", "first block stops at a blank line");
-    check (Scratch.Services.CompletionPolicy.first_block ("a\nb") == "a\nb", "first block of a block without a blank line");
-    check (Scratch.Services.CompletionPolicy.whole_lines ("a\nb(c,", true) == "a", "a cut last line is dropped");
-    check (Scratch.Services.CompletionPolicy.whole_lines ("def power(a,", true) == "", "a single cut line leaves nothing");
-    check (Scratch.Services.CompletionPolicy.whole_lines ("a\nb", false) == "a\nb", "a finished answer is kept");
-    check (Scratch.Services.CompletionPolicy.is_blank_context ("", ""), "an empty file is blank context");
-    check (Scratch.Services.CompletionPolicy.is_blank_context ("  \n", "\n"), "only white space is blank context");
-    check (!Scratch.Services.CompletionPolicy.is_blank_context ("# note\n", ""), "a comment is context");
-    check (!Scratch.Services.CompletionPolicy.is_blank_context ("", "x = 1"), "text after the cursor is context");
-    check (Scratch.Services.CompletionPolicy.first_line ("a = 1\nb = 2") == "a = 1", "first line of two");
-    check (Scratch.Services.CompletionPolicy.first_line ("x") == "x", "first line of one");
+void suggestions () {
+    assert_cmpstr (Scratch.Services.CompletionPolicy.suggestion ("a = 1\nb = 2"), EQ, "a = 1\nb = 2");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.suggestion ("return n   "), EQ, "return n");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.suggestion ("a\n\n\n"), EQ, "a");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.suggestion ("a\n\nb"), EQ, "a\n\nb");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.suggestion ("\nrest"), EQ, "");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.suggestion ("1\n2\n3\n4", 3), EQ, "1\n2\n3");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.first_block ("a = 1\nb = 2\n\nc = 3"), EQ, "a = 1\nb = 2");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.first_block ("a\nb"), EQ, "a\nb");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.whole_lines ("a\nb(c,", true), EQ, "a");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.whole_lines ("def power(a,", true), EQ, "");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.whole_lines ("a\nb", false), EQ, "a\nb");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.first_line ("a = 1\nb = 2"), EQ, "a = 1");
+    assert_cmpstr (Scratch.Services.CompletionPolicy.first_line ("x"), EQ, "x");
+}
 
-    // The window is cut around the cursor and counts characters, not bytes
+void blank_context () {
+    assert_true (Scratch.Services.CompletionPolicy.is_blank_context ("", ""));
+    assert_true (Scratch.Services.CompletionPolicy.is_blank_context ("  \n", "\n"));
+    assert_false (Scratch.Services.CompletionPolicy.is_blank_context ("# note\n", ""));
+    assert_false (Scratch.Services.CompletionPolicy.is_blank_context ("", "x = 1"));
+}
+
+// The window is cut around the cursor and counts characters, not bytes
+void context_window () {
     var text = string.nfill (3000, 'a') + "é" + string.nfill (3000, 'b');
     string prefix, suffix;
     Scratch.Services.CompletionPolicy.window (text, 3001, out prefix, out suffix);
-    check (prefix.char_count () == Scratch.Services.CompletionPolicy.PREFIX_CHARS, "prefix is %d characters".printf (prefix.char_count ()));
-    check (prefix.has_suffix ("é"), "prefix ends at the cursor");
-    check (suffix.char_count () == Scratch.Services.CompletionPolicy.SUFFIX_CHARS && suffix.has_prefix ("b"), "suffix is cut");
+    assert_cmpint (prefix.char_count (), EQ, Scratch.Services.CompletionPolicy.PREFIX_CHARS);
+    assert_true (prefix.has_suffix ("é"));
+    assert_cmpint (suffix.char_count (), EQ, Scratch.Services.CompletionPolicy.SUFFIX_CHARS);
+    assert_true (suffix.has_prefix ("b"));
     Scratch.Services.CompletionPolicy.window ("short", 2, out prefix, out suffix);
-    check (prefix == "sh" && suffix == "ort", "a short document is whole");
+    assert_cmpstr (prefix, EQ, "sh");
+    assert_cmpstr (suffix, EQ, "ort");
+}
 
-    // Power source: the same rule as the model service
-    string sysfs;
-    try {
-        sysfs = DirUtils.make_tmp ("power-XXXXXX");
-    } catch (Error e) {
-        error ("%s", e.message);
+/** A made-up /sys/class/power_supply, removed again after the case. */
+class PowerSupplies : Object {
+    private string sysfs;
+
+    public void set_up (void* fixture) {
+        try {
+            sysfs = DirUtils.make_tmp ("power-XXXXXX");
+        } catch (Error e) {
+            error ("%s", e.message);
+        }
     }
 
-    check (!Scratch.Services.CompletionPolicy.on_battery (sysfs), "no supplies at all means mains (a desktop)");
-    make_supply (sysfs, "BAT0", "Battery", null);
-    check (Scratch.Services.CompletionPolicy.on_battery (sysfs), "a battery and no mains is battery");
-    make_supply (sysfs, "AC", "Mains", "0");
-    check (Scratch.Services.CompletionPolicy.on_battery (sysfs), "mains that is offline is battery");
-    make_supply (sysfs, "AC", "Mains", "1");
-    check (!Scratch.Services.CompletionPolicy.on_battery (sysfs), "mains that is online is mains");
-    Environment.set_variable ("OCULUS_MODELS_POWER", "battery", true);
-    check (Scratch.Services.CompletionPolicy.on_battery (sysfs), "OCULUS_MODELS_POWER=battery forces battery");
-    Environment.set_variable ("OCULUS_MODELS_POWER", "ac", true);
-    check (!Scratch.Services.CompletionPolicy.on_battery ("/nonexistent"), "OCULUS_MODELS_POWER=ac forces mains");
-
-    if (failures == 0) {
-        print ("OK\n");
+    // The same rule as the model service
+    public void follows_the_supplies (void* fixture) {
+        // No supplies at all means mains (a desktop)
+        assert_false (Scratch.Services.CompletionPolicy.on_battery (sysfs));
+        make_supply (sysfs, "BAT0", "Battery", null);
+        assert_true (Scratch.Services.CompletionPolicy.on_battery (sysfs));
+        make_supply (sysfs, "AC", "Mains", "0");
+        assert_true (Scratch.Services.CompletionPolicy.on_battery (sysfs));
+        make_supply (sysfs, "AC", "Mains", "1");
+        assert_false (Scratch.Services.CompletionPolicy.on_battery (sysfs));
     }
-    return failures == 0 ? 0 : 1;
+
+    public void tear_down (void* fixture) {
+        foreach (var supply in new string[] { "BAT0", "AC" }) {
+            foreach (var file in new string[] { "type", "online" }) {
+                FileUtils.unlink (Path.build_filename (sysfs, supply, file));
+            }
+
+            DirUtils.remove (Path.build_filename (sysfs, supply));
+        }
+
+        DirUtils.remove (sysfs);
+    }
+}
+
+// The variable is for the whole process, so it is set in a child of its own
+void power_can_be_forced () {
+    if (Test.subprocess ()) {
+        Environment.set_variable ("OCULUS_MODELS_POWER", "battery", true);
+        assert_true (Scratch.Services.CompletionPolicy.on_battery ("/nonexistent"));
+        Environment.set_variable ("OCULUS_MODELS_POWER", "ac", true);
+        assert_false (Scratch.Services.CompletionPolicy.on_battery ("/nonexistent"));
+        return;
+    }
+
+    Test.trap_subprocess (null, 0, 0);
+    Test.trap_assert_passed ();
+}
+
+int main (string[] args) {
+    Test.init (ref args);
+    Test.add_func ("/completion/excluded-names", excluded_names);
+    Test.add_func ("/completion/suggestions", suggestions);
+    Test.add_func ("/completion/blank-context", blank_context);
+    Test.add_func ("/completion/window", context_window);
+    Test.add_func ("/completion/power-forced", power_can_be_forced);
+    var power = new PowerSupplies ();
+    var suite = new TestSuite ("power");
+    suite.add (new TestCase ("supplies", power.set_up, power.follows_the_supplies, power.tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Test.run ();
 }

@@ -71,7 +71,7 @@ public class Scratch.Plugins.HighlightSelectedWords : Peas.ExtensionBase, Scratc
             );
 
             // Extend backwards to start of word
-            start.backward_find_char (
+            var found_break = start.backward_find_char (
                 (uc) => {
                     var break_type = uc.break_type ();
                     if (break_type == UnicodeBreakType.ALPHABETIC ||
@@ -86,7 +86,8 @@ public class Scratch.Plugins.HighlightSelectedWords : Peas.ExtensionBase, Scratc
             );
 
             // Do not include leading punctuation unless originally selected by user
-            if (start.compare (original_start) < 0) {
+            // Without a break before it the search stopped at the start of the file, which is part of the word
+            if (found_break && start.compare (original_start) < 0) {
                 start.forward_char ();
             }
 

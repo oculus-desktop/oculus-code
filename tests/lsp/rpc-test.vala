@@ -1,7 +1,6 @@
 // Exercises Session + RpcClient against tests/lsp/stub-server.py (no GUI).
-int main (string[] args) {
+void a_session_talks_to_the_server () {
     var loop = new MainLoop ();
-    int failures = 0;
     var spec = new Scratch.Plugins.Lsp.ServerSpec () {
         id = "stub", lsp_id = "stub", command = "stub-server.py", args = {}, tools = {}, languages = { "stub" }
     };
@@ -12,17 +11,9 @@ int main (string[] args) {
     });
 
     session.ensure_ready.begin ((o, r) => {
-        if (!session.ensure_ready.end (r)) {
-            stderr.printf ("FAIL: session did not start\n");
-            failures++;
-            loop.quit ();
-            return;
-        }
+        assert_true (session.ensure_ready.end (r));
 
-        if (session.trigger_characters != ".:") {
-            stderr.printf ("FAIL: trigger characters '%s'\n", session.trigger_characters);
-            failures++;
-        }
+        assert_cmpstr (session.trigger_characters, EQ, ".:");
 
         var item = new Json.Object ();
         item.set_string_member ("uri", "file:///x.txt");
@@ -44,17 +35,14 @@ int main (string[] args) {
         string? error = null;
         session.client.request.begin ("textDocument/completion", Scratch.Plugins.Lsp.Text.node (p), 5, (o2, r2) => {
             var res = session.client.request.end (r2, out error);
-            if (res == null || res.get_object ().get_array_member ("items").get_length () != 2) {
-                stderr.printf ("FAIL: completion %s\n", error ?? "wrong items");
-                failures++;
-            }
+            assert_null (error);
+            assert_nonnull (res);
+            assert_cmpuint (res.get_object ().get_array_member ("items").get_length (), EQ, 2);
 
             session.client.request.begin ("textDocument/hover", Scratch.Plugins.Lsp.Text.node (p), 5, (o3, r3) => {
                 var hover = session.client.request.end (r3, out error);
-                if (hover == null || Scratch.Plugins.Lsp.Text.markup_text (hover.get_object ().get_member ("contents")) != "hover text") {
-                    stderr.printf ("FAIL: hover\n");
-                    failures++;
-                }
+                assert_nonnull (hover);
+                assert_cmpstr (Scratch.Plugins.Lsp.Text.markup_text (hover.get_object ().get_member ("contents")), EQ, "hover text");
 
                 session.shutdown.begin ((o4, r4) => {
                     session.shutdown.end (r4);
@@ -64,21 +52,18 @@ int main (string[] args) {
         });
     });
 
-    Timeout.add_seconds (20, () => {
-        stderr.printf ("FAIL: timeout\n");
-        failures++;
-        loop.quit ();
-        return Source.REMOVE;
+    var timeout = Timeout.add_seconds (20, () => {
+        error ("Timed out talking to the server");
     });
     loop.run ();
-    if (diag_message != "stub error") {
-        stderr.printf ("FAIL: diagnostics '%s'\n", diag_message ?? "none");
-        failures++;
-    }
+    Source.remove (timeout);
+    assert_cmpstr (diag_message, EQ, "stub error");
+}
 
-    if (failures == 0) {
-        print ("ok\n");
-    }
-
-    return failures;
+int main (string[] args) {
+    Test.init (ref args);
+    // What the server writes and the client warns about is not this test's subject
+    Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
+    Test.add_func ("/lsp/session", a_session_talks_to_the_server);
+    return Test.run ();
 }

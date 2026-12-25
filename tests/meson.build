@@ -56,3 +56,29 @@ test('window', executable('window-test',
     dependencies: codecore_dep,
     build_by_default: false
 ), env: test_env, depends: test_schemas, timeout: 120)
+
+if get_option('plugins')
+    plugins_env = environment()
+    plugins_env.set('GSETTINGS_BACKEND', 'memory')
+    plugins_env.set('GSETTINGS_SCHEMA_DIR', meson.current_build_dir())
+    plugins_env.set('TEST_PLUGINS', meson.project_build_root() / 'plugins')
+    plugins_env.prepend('PATH', meson.current_source_dir() / 'lsp')
+
+    test('plugins', executable('plugins-test',
+        'plugins-test.vala', 'testlib.vala',
+        dependencies: [codecore_dep, dependency('libspelling-1')],
+        build_by_default: false
+    ), env: plugins_env, depends: test_schemas, timeout: 400,
+    # Windows on one display take the keyboard from each other
+    is_parallel: false)
+endif
+
+project_env = environment()
+project_env.set('GSETTINGS_BACKEND', 'memory')
+project_env.set('GSETTINGS_SCHEMA_DIR', meson.current_build_dir())
+
+test('project', executable('project-test',
+    'project-test.vala', 'testlib.vala',
+    dependencies: codecore_dep,
+    build_by_default: false
+), env: project_env, depends: test_schemas, timeout: 400, is_parallel: false)

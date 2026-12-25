@@ -1,6 +1,4 @@
 // Builds sample projects in a temp dir and checks the detected tasks. No GUI.
-int failures = 0;
-
 string make_project (string name, HashTable<string, string> files) {
     var dir = Path.build_filename (Environment.get_variable ("TASKS_TEST_DIR"), name);
     foreach (var relative in files.get_keys ()) {
@@ -16,24 +14,24 @@ string make_project (string name, HashTable<string, string> files) {
     return dir;
 }
 
-void expect (string root, string command) {
+bool detects (string root, string command) {
     foreach (var task in Scratch.Plugins.Tasks.Providers.detect (root)) {
         if (task.command == command) {
-            return;
+            return true;
         }
     }
 
-    stderr.printf ("FAIL: %s: missing '%s'\n", Path.get_basename (root), command);
-    failures++;
+    return false;
+}
+
+void expect (string root, string command) {
+    Test.message ("%s: %s", Path.get_basename (root), command);
+    assert_true (detects (root, command));
 }
 
 void expect_none (string root, string group) {
     foreach (var task in Scratch.Plugins.Tasks.Providers.detect (root)) {
-        if (task.group == group) {
-            stderr.printf ("FAIL: %s: unexpected %s task '%s'\n", Path.get_basename (root), group, task.label);
-            failures++;
-            return;
-        }
+        assert_cmpstr (task.group, NE, group);
     }
 }
 
@@ -47,19 +45,16 @@ HashTable<string, string> files (string[] pairs) {
 }
 
 void check_parsed (string name, Gee.List<Scratch.Plugins.Tasks.Task> tasks, string command) {
+    var found = false;
     foreach (var task in tasks) {
-        if (task.command == command) {
-            return;
-        }
+        found = found || task.command == command;
     }
 
-    stderr.printf ("FAIL: parser %s: missing '%s'\n", name, command);
-    failures++;
+    Test.message ("parser %s: %s", name, command);
+    assert_true (found);
 }
 
-int main () {
-    Environment.set_variable ("TASKS_TEST_DIR", Environment.get_tmp_dir () + "/tasks-test-" + Random.next_int ().to_string (), true);
-
+void dotnet_case () {
     var dotnet = make_project ("dotnet", files ({
         "App.csproj", "<Project/>", "global.json", "{}",
         "Properties/launchSettings.json", "{\"profiles\":{\"https\":{},\"IIS Express\":{}}}"
@@ -68,18 +63,24 @@ int main () {
     expect (dotnet, "dotnet watch run");
     expect (dotnet, "dotnet run --launch-profile https");
     expect (dotnet, "dotnet run --launch-profile 'IIS Express'");
+}
 
+void maven_case () {
     var maven = make_project ("maven", files ({ "pom.xml", "<project><plugin>spring-boot-maven-plugin</plugin></project>", "mvnw", "" }));
     expect (maven, "./mvnw verify");
     expect (maven, "./mvnw spring-boot:run");
+}
 
+void gradle_case () {
     var gradle = make_project ("gradle", files ({
         "build.gradle.kts", "plugins { application }\ntasks.register(\"lint\") { }\n", "gradlew", ""
     }));
     expect (gradle, "./gradlew build");
     expect (gradle, "./gradlew run");
     expect (gradle, "./gradlew lint");
+}
 
+void python_case () {
     var python = make_project ("python", files ({
         "pyproject.toml", "[project]\nname = \"x\"\n[project.scripts]\nserve = \"x:main\"\n", "uv.lock", ""
     }));
@@ -87,12 +88,16 @@ int main () {
     expect (python, "uv run serve");
     var pip = make_project ("pip", files ({ "requirements.txt", "flask" }));
     expect (pip, ".venv/bin/python -m pytest");
+}
 
+void rails_case () {
     var rails = make_project ("rails", files ({ "Gemfile", "gem 'rails'", "bin/rails", "", "bin/dev", "", "spec/a_spec.rb", "" }));
     expect (rails, "bin/dev");
     expect (rails, "bundle exec rspec");
     expect (rails, "bin/rails db:migrate");
+}
 
+void rust_case () {
     var rust = make_project ("rust", files ({
         "Cargo.toml", "[package]\nname = \"x\"\n[[bin]]\nname = \"tool\"\npath = \"src/tool.rs\"\n",
         "src/bin/other.rs", "", "examples/demo.rs", ""
@@ -101,11 +106,15 @@ int main () {
     expect (rust, "cargo run --bin tool");
     expect (rust, "cargo run --bin other");
     expect (rust, "cargo run --example demo");
+}
 
+void golang_case () {
     var golang = make_project ("golang", files ({ "go.mod", "module x", "cmd/server/main.go", "" }));
     expect (golang, "go test ./...");
     expect (golang, "go run ./cmd/server");
+}
 
+void generic_case () {
     var generic = make_project ("generic", files ({
         "mise.toml", "[tools]\nnode = \"22\"\n[tasks.lint]\nrun = \"x\"\n",
         "justfile", "default:\n    just --list\ndeploy env:\n    echo\n",
@@ -118,7 +127,9 @@ int main () {
     expect (generic, "make clean");
     expect (generic, "pnpm run dev");
     expect (generic, "podman run --rm -it -v \"$PWD\":/workspace:Z -w /workspace mcr.microsoft.com/devcontainers/base:ubuntu bash");
+}
 
+void parsers_case () {
     // Parsers for tool output
     check_parsed ("gradle", Scratch.Plugins.Tasks.Parsers.gradle (
         "Build tasks\n-----------\nassemble - Assembles the outputs.\nbuild - Assembles and tests.\n\nOther tasks\nlint - Lints.\n", "./gradlew"), "./gradlew lint");
@@ -129,15 +140,27 @@ int main () {
     check_parsed ("dotnet", Scratch.Plugins.Tasks.Parsers.dotnet_tests (
         "Build succeeded.\nThe following Tests are available:\n    Foo.Tests.Adds\n    Foo.Tests.Sub(1,2)\n"), "dotnet test --filter 'FullyQualifiedName~Foo.Tests.Sub'");
     check_parsed ("rake", Scratch.Plugins.Tasks.Parsers.rake ("rake db:migrate  # Migrate\nrake spec[arg]  # Run\n"), "bundle exec rake spec");
+}
 
+void empty_case () {
     var empty = make_project ("empty", files ({ "README.md", "hi" }));
     foreach (var group in new string[] { ".NET", "Maven", "Gradle", "Python", "Cargo", "Go", "mise", "just", "make" }) {
         expect_none (empty, group);
     }
+}
 
-    if (failures == 0) {
-        print ("ok\n");
-    }
-
-    return failures;
+int main (string[] args) {
+    Test.init (ref args);
+    Environment.set_variable ("TASKS_TEST_DIR", Environment.get_tmp_dir () + "/tasks-test-" + Random.next_int ().to_string (), true);
+    Test.add_func ("/tasks/dotnet", dotnet_case);
+    Test.add_func ("/tasks/maven", maven_case);
+    Test.add_func ("/tasks/gradle", gradle_case);
+    Test.add_func ("/tasks/python", python_case);
+    Test.add_func ("/tasks/rails", rails_case);
+    Test.add_func ("/tasks/rust", rust_case);
+    Test.add_func ("/tasks/golang", golang_case);
+    Test.add_func ("/tasks/generic", generic_case);
+    Test.add_func ("/tasks/parsers", parsers_case);
+    Test.add_func ("/tasks/empty", empty_case);
+    return Test.run ();
 }

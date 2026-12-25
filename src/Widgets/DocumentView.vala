@@ -355,6 +355,10 @@ public class Scratch.Widgets.DocumentView : Gtk.Box {
             insert_document (doc, (int) docs.length ());
             // Load contents before proceeding
             yield doc.open (false);
+            // The first tab of a window is selected, and plugins hooked, before its text and language are there
+            if (current_document == doc) {
+                document_change (doc);
+            }
         } else {
             debug ("This Document was already opened! Not opening a duplicate!");
         }

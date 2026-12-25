@@ -152,7 +152,13 @@ namespace Scratch.Widgets {
             inline_completion = new Scratch.Services.InlineCompletion (this);
 
             restore_settings ();
-            settings.changed.connect (restore_settings);
+            settings.changed.connect ((key) => {
+                // Which files are open says nothing about the editor, and restoring here would undo the indentation
+                // that plugins (.editorconfig, detected indentation) chose for this file
+                if (key != "focused-document" && key != "opened-files") {
+                    restore_settings ();
+                }
+            });
 
             var granite_settings = Granite.Settings.get_default ();
             granite_settings.notify["prefers-color-scheme"].connect (restore_settings);

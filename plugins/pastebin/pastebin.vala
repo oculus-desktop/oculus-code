@@ -157,15 +157,15 @@ public class Scratch.Plugins.Pastebin : Peas.ExtensionBase, Scratch.Services.Act
     }
 
     void show_paste_bin_upload_dialog () {
-        if (pastebin_dialog != null) {
-            pastebin_dialog.present ();
-        } else {
+        if (pastebin_dialog == null) {
             pastebin_dialog = new Dialogs.PasteBinDialog (window, doc);
             pastebin_dialog.close_request.connect (() => {
                 pastebin_dialog = null;
                 return false;
             });
         }
+
+        pastebin_dialog.present ();
     }
 
     public void deactivate () {
