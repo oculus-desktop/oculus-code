@@ -40,8 +40,14 @@ namespace Scratch.Services {
         // The parent window's actions
         public unowned SimpleActionGroup actions { get; set construct; }
 
-        // The TabPage that this document is a child of
-        public unowned Adw.TabPage tab { get; private set; }
+        // The TabPage that this document is a child of. Weak: a save or load still running when
+        // the tab is closed outlives the page, and must find it gone rather than touch freed memory.
+        private GLib.WeakRef tab_ref = GLib.WeakRef (null);
+        public Adw.TabPage? tab {
+            owned get {
+                return (Adw.TabPage?) tab_ref.get ();
+            }
+        }
 
         public bool is_file_temporary {
             get {
@@ -355,7 +361,7 @@ namespace Scratch.Services {
         }
 
         public void init_tab (Adw.TabPage tab) {
-            this.tab = tab;
+            tab_ref.set (tab);
             tab.notify["loading"].connect (on_tab_loading_change);
 
             tab.title = title;
@@ -1048,6 +1054,11 @@ namespace Scratch.Services {
                             null
                         );
                     } catch (Error e) {
+                        if (closing) {
+                            // Closing the tab deletes an empty unsaved file, maybe while it is being read
+                            return;
+                        }
+
                         critical (e.message);
                         show_default_load_error_view ();
                         return;

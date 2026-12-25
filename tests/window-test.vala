@@ -141,9 +141,23 @@ private static void autosave_writes_without_being_asked () {
     doc.source_view.buffer.text = "b";
     doc.source_view.buffer.text = "c";
     wait_for (() => file_text (doc.file.get_path ()) == "c\n", "autosave");
-    // Closing while a save is still running touches the closed tab: let the last one finish
-    settle (1500);
     close_all ();
+    Scratch.settings.reset ("autosave");
+}
+
+private static void closes_a_tab_while_it_is_saving () {
+    Scratch.settings.set_boolean ("autosave", true);
+    var doc = open_doc (make_file ("closing.txt", "one\n"));
+    doc.source_view.buffer.text = "two";
+    var done = false;
+    doc.save_with_hold.begin (true, false, (obj, res) => {
+        doc.save_with_hold.end (res);
+        done = true;
+    });
+    close_all ();
+    wait_for (() => done, "the save");
+    assert_null (doc.tab);
+    assert_cmpstr (file_text (doc.file.get_path ()), EQ, "two\n");
     Scratch.settings.reset ("autosave");
 }
 
@@ -273,8 +287,7 @@ private static void a_new_tab_is_an_unsaved_file () {
     var doc = window.get_current_document ();
     assert_true (doc.is_file_temporary);
     assert_true (doc.file.get_path ().has_prefix (app.data_home_folder_unsaved));
-    // Focusing it starts a check of the file on disk, which must finish before the empty file is deleted
-    settle (500);
+    // Loading it starts a check of the file on disk, which closing overtakes by deleting the empty file
     close_all ();
 }
 
@@ -433,6 +446,7 @@ public static int main (string[] args) {
     Test.add_func ("/documents/open", opens_a_file_and_names_the_window);
     Test.add_func ("/documents/save", edits_reach_the_disk_on_save);
     Test.add_func ("/documents/autosave", autosave_writes_without_being_asked);
+    Test.add_func ("/documents/close-while-saving", closes_a_tab_while_it_is_saving);
     Test.add_func ("/documents/case-and-comments", changes_case_and_toggles_comments);
     Test.add_func ("/documents/block-comments", block_comments_for_languages_without_line_comments);
     Test.add_func ("/documents/undo-duplicate-clear", undo_redo_duplicate_and_clear_lines);
