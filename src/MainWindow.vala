@@ -932,13 +932,7 @@ public class Scratch.MainWindow : Gtk.ApplicationWindow {
     }
 
     private void action_preferences () {
-        var preferences_dialog = new Scratch.Dialogs.Preferences (this, plugins);
-
-        preferences_dialog.response.connect (() => {
-            preferences_dialog.destroy ();
-        });
-
-        preferences_dialog.show ();
+        new Scratch.Dialogs.Preferences (plugins).present (this);
     }
 
     private void action_close_window () {

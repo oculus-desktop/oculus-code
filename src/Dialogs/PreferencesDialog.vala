@@ -7,15 +7,15 @@
  *              Fabio Zaramella <ffabio.96.x@gmail.com>
  */
 
-public class Scratch.Dialogs.Preferences : Granite.Dialog {
+public class Scratch.Dialogs.Preferences : Adw.Dialog {
     public Services.PluginsManager plugins { get; construct; }
 
-    public Preferences (Gtk.Window? parent, Services.PluginsManager plugins) {
+    public Preferences (Services.PluginsManager plugins) {
         Object (
             title: _("Preferences"),
-            transient_for: parent,
             plugins: plugins,
-            modal: true
+            content_width: 560,
+            content_height: 640
         );
     }
 
@@ -171,44 +171,39 @@ public class Scratch.Dialogs.Preferences : Granite.Dialog {
         interface_box.append (editor_box);
         interface_box.append (font_box);
 
-        var stack = new Gtk.Stack () {
-            margin_top = 12,
-            margin_bottom = 12,
-            margin_start = 12,
-            margin_end = 12,
-            vhomogeneous = true
+        // These pages are grids, not preference rows, so there is nothing for a search to find
+        var view = new Marble.SettingsView () {
+            searchable = false,
+            title = _("Preferences")
         };
-        stack.add_titled (behavior_box, "behavior", _("Behavior"));
-        stack.add_titled (interface_box, "interface", _("Interface"));
-
-        var stackswitcher = new Gtk.StackSwitcher ();
-        stackswitcher.set_stack (stack);
-        stackswitcher.halign = Gtk.Align.CENTER;
-
-        var main_box = new Gtk.Box (VERTICAL, 12);
-        main_box.append (stackswitcher);
-        main_box.append (stack);
+        view.add_page (scrolled (behavior_box), "behavior", _("Behavior"));
+        view.add_page (scrolled (interface_box), "interface", _("Interface"));
 
         plugins.hook_preferences_dialog (this); // Unused?
 
         if (plugins.get_n_plugins () > 0) {
             var pbox = plugins.get_view ();
-            pbox.vexpand = true;
-
-            stack.add_titled (pbox, "extensions", _("Extensions"));
+            pbox.margin_top = pbox.margin_bottom = 12;
+            pbox.margin_start = pbox.margin_end = 12;
+            view.add_page (pbox, "extensions", _("Extensions"));
         }
 
-        get_content_area ().append (main_box);
-
-        var close_button = (Gtk.Button) add_button (_("Close"), Gtk.ResponseType.CLOSE);
-        close_button.clicked.connect (() => {
-            destroy ();
-        });
+        child = view;
 
         //Ensure appearance correct after using libpeas-2
-        ((Gtk.Widget) this).realize.connect (() => {
-            stack.set_visible_child_name ("behavior");
+        ((Gtk.Widget) this).map.connect (() => {
+            view.visible_page_name = "behavior";
         });
+    }
+
+    private static Gtk.Widget scrolled (Gtk.Widget page) {
+        page.margin_top = page.margin_bottom = 12;
+        page.margin_start = page.margin_end = 12;
+
+        return new Gtk.ScrolledWindow () {
+            child = page,
+            hscrollbar_policy = NEVER
+        };
     }
 
     private class SettingSwitch : Gtk.Grid {
