@@ -16,7 +16,7 @@
  *
  */
 
-public class Scratch.Services.ValaSymbolItem : Code.Widgets.SourceList.ExpandableItem, Code.Widgets.SourceListSortable, Scratch.Services.SymbolItem {
+public class Scratch.Services.ValaSymbolItem : Marble.SourceList.ExpandableItem, Marble.SourceListSortable, Scratch.Services.SymbolItem {
     public Vala.Symbol symbol { get; construct; }
     public SymbolType symbol_type { get; set; default = SymbolType.OTHER; }
     public ValaSymbolItem (Vala.Symbol symbol, string _tooltip) {
@@ -105,7 +105,7 @@ public class Scratch.Services.ValaSymbolItem : Code.Widgets.SourceList.Expandabl
         debug ("Destroy Vala symbol");
     }
 
-    public int compare (Code.Widgets.SourceList.Item a, Code.Widgets.SourceList.Item b) {
+    public int compare (Marble.SourceList.Item a, Marble.SourceList.Item b) {
         return ValaComparison.sort_function (a, b);
     }
 

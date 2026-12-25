@@ -22,7 +22,7 @@ namespace Scratch.FolderManager {
     /**
      * Common abstract class for file and folder items.
      */
-    public abstract class Item: Code.Widgets.SourceList.ExpandableItem, Code.Widgets.SourceListSortable {
+    public abstract class Item: Marble.SourceList.ExpandableItem, Marble.SourceListSortable {
         public FolderManager.File file { get; construct; }
 
         public FileView view { get; construct; }
@@ -59,7 +59,7 @@ namespace Scratch.FolderManager {
             file.trash ();
         }
 
-        public int compare (Code.Widgets.SourceList.Item a, Code.Widgets.SourceList.Item b) {
+        public int compare (Marble.SourceList.Item a, Marble.SourceList.Item b) {
             if (a is RenameItem) {
                 return -1;
             } else if (b is RenameItem) {
@@ -81,7 +81,7 @@ namespace Scratch.FolderManager {
             return false;
         }
 
-        public ProjectFolderItem? get_root_folder (Code.Widgets.SourceList.ExpandableItem? start = null) {
+        public ProjectFolderItem? get_root_folder (Marble.SourceList.ExpandableItem? start = null) {
             if (start == null) {
                 start = this;
             }
@@ -97,7 +97,7 @@ namespace Scratch.FolderManager {
             }
         }
 
-        protected class RenameItem : Code.Widgets.SourceList.Item {
+        protected class RenameItem : Marble.SourceList.Item {
             public bool is_folder { get; construct; }
 
             public RenameItem (string name, bool is_folder) {

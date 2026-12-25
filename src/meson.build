@@ -58,7 +58,6 @@ code_files = files(
     'Widgets/PaneSwitcher.vala',
     'Widgets/PopoverMenuItem.vala',
     'Widgets/SearchBar.vala',
-    'Widgets/SourceList/SourceList.vala',
     'Widgets/SourceView.vala',
     'Widgets/Terminal.vala',
     'Widgets/WelcomeView.vala',

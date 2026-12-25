@@ -14,7 +14,7 @@ namespace Scratch.FolderManager {
         private GLib.FileMonitor monitor;
         private bool children_loaded = false;
         private bool has_dummy;
-        private Code.Widgets.SourceList.Item dummy; /* Blank item for expanded empty folders */
+        private Marble.SourceList.Item dummy; /* Blank item for expanded empty folders */
 
         public bool loading_required {
             get {
@@ -35,10 +35,10 @@ namespace Scratch.FolderManager {
         construct {
             selectable = false;
 
-            dummy = new Code.Widgets.SourceList.Item ("");
+            dummy = new Marble.SourceList.Item ("");
             // Must add dummy on unexpanded folders else expander will not show
             dummy.selectable = false;
-            ((Code.Widgets.SourceList.ExpandableItem)this).add (dummy);
+            ((Marble.SourceList.ExpandableItem)this).add (dummy);
             has_dummy = true;
 
             toggled.connect (on_toggled);
@@ -78,7 +78,7 @@ namespace Scratch.FolderManager {
         }
 
         private void add_child (File child) {
-            Code.Widgets.SourceList.Item item = null;
+            Marble.SourceList.Item item = null;
             if (child.is_valid_directory) {
                 item = new FolderItem (child, view);
             } else if (child.is_valid_textfile) {
@@ -334,7 +334,7 @@ namespace Scratch.FolderManager {
             }
         }
 
-        private void remove_badge (Code.Widgets.SourceList.Item item) {
+        private void remove_badge (Marble.SourceList.Item item) {
             if (item is FolderItem) {
                 ((FolderItem) item).remove_all_badges ();
             }
@@ -342,16 +342,16 @@ namespace Scratch.FolderManager {
             item.badge = "";
         }
 
-        public new void add (Code.Widgets.SourceList.Item item) {
+        public new void add (Marble.SourceList.Item item) {
             if (has_dummy && n_children == 1) {
-                ((Code.Widgets.SourceList.ExpandableItem)this).remove (dummy);
+                ((Marble.SourceList.ExpandableItem)this).remove (dummy);
                 has_dummy = false;
             }
 
             base.add (item);
         }
 
-        public new void remove (Code.Widgets.SourceList.Item item) {
+        public new void remove (Marble.SourceList.Item item) {
             if (item is FolderItem) {
                 var folder = (FolderItem)item;
                 foreach (var child in folder.children) {
@@ -359,16 +359,16 @@ namespace Scratch.FolderManager {
                 }
             }
 
-            ((Code.Widgets.SourceList.ExpandableItem)this).remove (item);
+            ((Marble.SourceList.ExpandableItem)this).remove (item);
             // Add back dummy if empty
             if (!(has_dummy || n_children > 0)) {
-                ((Code.Widgets.SourceList.ExpandableItem)this).add (dummy);
+                ((Marble.SourceList.ExpandableItem)this).add (dummy);
                 has_dummy = true;
             }
         }
 
         public new void clear () {
-            ((Code.Widgets.SourceList.ExpandableItem)this).clear ();
+            ((Marble.SourceList.ExpandableItem)this).clear ();
             has_dummy = false;
         }
 

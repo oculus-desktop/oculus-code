@@ -21,7 +21,7 @@
 /**
  * SourceList that displays folders and their contents.
  */
-public class Scratch.FolderManager.FileView : Code.Widgets.SourceList, Code.PaneSwitcher {
+public class Scratch.FolderManager.FileView : Marble.SourceList, Code.PaneSwitcher {
     public const string ACTION_GROUP = "file-view";
     public const string ACTION_PREFIX = ACTION_GROUP + ".";
     public const string ACTION_LAUNCH_APP_WITH_FILE_PATH = "launch-app-with-file-path";
@@ -167,8 +167,8 @@ public class Scratch.FolderManager.FileView : Code.Widgets.SourceList, Code.Pane
     public void open_folder (File folder) {
         if (is_open (folder)) {
             var existing = find_path (root, folder.path);
-            if (existing is Code.Widgets.SourceList.ExpandableItem) {
-                ((Code.Widgets.SourceList.ExpandableItem)existing).expanded = true;
+            if (existing is Marble.SourceList.ExpandableItem) {
+                ((Marble.SourceList.ExpandableItem)existing).expanded = true;
             }
 
             return;
@@ -274,8 +274,8 @@ public class Scratch.FolderManager.FileView : Code.Widgets.SourceList, Code.Pane
         }
     }
 
-    private unowned Code.Widgets.SourceList.Item? find_path (
-        Code.Widgets.SourceList.ExpandableItem list,
+    private unowned Marble.SourceList.Item? find_path (
+        Marble.SourceList.ExpandableItem list,
         string path,
         bool expand = false,
         GLib.File? target_file = null) {
@@ -333,7 +333,7 @@ public class Scratch.FolderManager.FileView : Code.Widgets.SourceList, Code.Pane
         return null;
     }
 
-    public unowned Code.Widgets.SourceList.Item? expand_to_path (string path) {
+    public unowned Marble.SourceList.Item? expand_to_path (string path) {
          return find_path (root, path, true);
     }
 

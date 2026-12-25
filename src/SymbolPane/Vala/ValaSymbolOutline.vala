@@ -113,11 +113,11 @@ public class Scratch.Services.ValaSymbolOutline : Scratch.Services.SymbolOutline
                     var root_children = store.root.children; // Keep reference to children for later destruction
                     store.root.clear (); // This does not destroy children but disconnects signals - avoids terminal warnings
                     foreach (var child in root_children) { // Destroy items after clearing list to avoid memory leak
-                        destroy_all_children ((Code.Widgets.SourceList.ExpandableItem)child);
+                        destroy_all_children ((Marble.SourceList.ExpandableItem)child);
                     }
 
                     if (took_too_long) {
-                        var warning_item = new Code.Widgets.SourceList.Item () {
+                        var warning_item = new Marble.SourceList.Item () {
                             icon = new ThemedIcon ("dialog-warning"),
                             markup = "<big>%s</big>".printf (_("Too Many Symbols")),
                             tooltip = _("%s contains too many Vala symbols.\nParsing and showing them took too long.").printf (doc.file.get_basename ()),
@@ -143,15 +143,15 @@ public class Scratch.Services.ValaSymbolOutline : Scratch.Services.SymbolOutline
         });
     }
 
-    protected override void add_tooltips (Code.Widgets.SourceList.ExpandableItem root) {
+    protected override void add_tooltips (Marble.SourceList.ExpandableItem root) {
         foreach (var parent in root.children) {
-            if (parent is Code.Widgets.SourceList.ExpandableItem) {
-                add_tooltip ((Code.Widgets.SourceList.ExpandableItem) parent);
+            if (parent is Marble.SourceList.ExpandableItem) {
+                add_tooltip ((Marble.SourceList.ExpandableItem) parent);
             }
         }
     }
 
-    private void add_tooltip (Code.Widgets.SourceList.ExpandableItem parent) {
+    private void add_tooltip (Marble.SourceList.ExpandableItem parent) {
         if (parent is ValaSymbolItem) {
             var item = ((ValaSymbolItem)parent);
             var symbol = item.symbol;
@@ -169,28 +169,28 @@ public class Scratch.Services.ValaSymbolOutline : Scratch.Services.SymbolOutline
         add_tooltips (parent);
     }
 
-    private void destroy_all_children (Code.Widgets.SourceList.ExpandableItem parent) {
+    private void destroy_all_children (Marble.SourceList.ExpandableItem parent) {
         foreach (var child in parent.children) {
             remove (child, parent);
         }
     }
 
-    private new void remove (Code.Widgets.SourceList.Item item, Code.Widgets.SourceList.ExpandableItem parent) {
-        if (item is Code.Widgets.SourceList.ExpandableItem) {
-            destroy_all_children ((Code.Widgets.SourceList.ExpandableItem)item);
+    private new void remove (Marble.SourceList.Item item, Marble.SourceList.ExpandableItem parent) {
+        if (item is Marble.SourceList.ExpandableItem) {
+            destroy_all_children ((Marble.SourceList.ExpandableItem)item);
         }
 
         parent.remove (item);
     }
 
     // Called from separate thread
-    private Code.Widgets.SourceList.ExpandableItem construct_tree (GLib.Cancellable cancellable) {
+    private Marble.SourceList.ExpandableItem construct_tree (GLib.Cancellable cancellable) {
         var fields = resolver.get_properties_fields ();
         var symbols = resolver.get_symbols ();
         // Remove fake fields created by the vala parser.
         symbols.remove_all (fields);
 
-        var new_root = new Code.Widgets.SourceList.ExpandableItem (_("Symbols"));
+        var new_root = new Marble.SourceList.ExpandableItem (_("Symbols"));
         new_root.tooltip = _("Vala symbols found in %s").printf (doc.file.get_basename ());
         foreach (var symbol in symbols) {
             if (cancellable.is_cancelled ())
@@ -211,11 +211,11 @@ public class Scratch.Services.ValaSymbolOutline : Scratch.Services.SymbolOutline
 
     private ValaSymbolItem construct_child (
         Vala.Symbol symbol,
-        Code.Widgets.SourceList.ExpandableItem given_parent,
+        Marble.SourceList.ExpandableItem given_parent,
         GLib.Cancellable cancellable
     ) {
 
-        Code.Widgets.SourceList.ExpandableItem parent;
+        Marble.SourceList.ExpandableItem parent;
         if (symbol.scope.parent_scope.owner.name == null)
             parent = given_parent;
         else
@@ -234,7 +234,7 @@ public class Scratch.Services.ValaSymbolOutline : Scratch.Services.SymbolOutline
         return tree_child;
     }
 
-    ValaSymbolItem? find_existing (Vala.Symbol symbol, Code.Widgets.SourceList.ExpandableItem parent, GLib.Cancellable cancellable) {
+    ValaSymbolItem? find_existing (Vala.Symbol symbol, Marble.SourceList.ExpandableItem parent, GLib.Cancellable cancellable) {
         ValaSymbolItem match = null;
         foreach (var _child in parent.children) {
             if (cancellable.is_cancelled ())

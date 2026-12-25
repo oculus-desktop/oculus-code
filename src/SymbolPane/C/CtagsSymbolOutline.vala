@@ -76,7 +76,7 @@ public class Scratch.Services.CtagsSymbolOutline : Scratch.Services.SymbolOutlin
 
     private async void parse_output (GLib.Subprocess subprocess) {
         var parent_dependent = new Gee.LinkedList<CtagsSymbolIter> ();
-        var new_root = new Code.Widgets.SourceList.ExpandableItem (_("Symbols"));
+        var new_root = new Marble.SourceList.ExpandableItem (_("Symbols"));
 
         var datainput = new GLib.DataInputStream (subprocess.get_stdout_pipe ());
         try {
@@ -280,15 +280,15 @@ public class Scratch.Services.CtagsSymbolOutline : Scratch.Services.SymbolOutlin
         });
     }
 
-    protected override void add_tooltips (Code.Widgets.SourceList.ExpandableItem root) {
+    protected override void add_tooltips (Marble.SourceList.ExpandableItem root) {
         foreach (var parent in root.children) {
-            if (parent is Code.Widgets.SourceList.ExpandableItem) {
-                add_tooltip ((Code.Widgets.SourceList.ExpandableItem) parent);
+            if (parent is Marble.SourceList.ExpandableItem) {
+                add_tooltip ((Marble.SourceList.ExpandableItem) parent);
             }
         }
     }
 
-    private void add_tooltip (Code.Widgets.SourceList.ExpandableItem parent) {
+    private void add_tooltip (Marble.SourceList.ExpandableItem parent) {
         if (parent is CtagsSymbol) {
             var item = ((CtagsSymbol)parent);
             var start = item.line;
@@ -311,7 +311,7 @@ public class Scratch.Services.CtagsSymbolOutline : Scratch.Services.SymbolOutlin
         add_tooltips (parent);
     }
 
-    private void destroy_root (Code.Widgets.SourceList.ExpandableItem to_destroy) {
+    private void destroy_root (Marble.SourceList.ExpandableItem to_destroy) {
         var children = iterate_children (to_destroy);
         to_destroy.clear ();
         foreach (var item in children) {
@@ -323,7 +323,7 @@ public class Scratch.Services.CtagsSymbolOutline : Scratch.Services.SymbolOutlin
         }
     }
 
-    private Gee.TreeSet<CtagsSymbol> iterate_children (Code.Widgets.SourceList.ExpandableItem parent) {
+    private Gee.TreeSet<CtagsSymbol> iterate_children (Marble.SourceList.ExpandableItem parent) {
         var result = new Gee.TreeSet<CtagsSymbol> ();
         foreach (var child in parent.children) {
             result.add_all (iterate_children ((CtagsSymbol)child));
@@ -331,7 +331,7 @@ public class Scratch.Services.CtagsSymbolOutline : Scratch.Services.SymbolOutlin
         return result;
     }
 
-    CtagsSymbol? find_existing (string name, Code.Widgets.SourceList.ExpandableItem parent) {
+    CtagsSymbol? find_existing (string name, Marble.SourceList.ExpandableItem parent) {
         CtagsSymbol match = null;
         foreach (var child in parent.children) {
             var child_symbol = child as CtagsSymbol;

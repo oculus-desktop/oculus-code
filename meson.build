@@ -40,6 +40,7 @@ pangofc_dep = dependency('pangoft2')
 posix_dep = meson.get_compiler('vala').find_library('posix')
 ghostty_dep = dependency('ghostty-gtk-1', version: '>=0.1.0')
 marble_dep = dependency('marble-core-1')
+marble_widgets_dep = dependency('marble-7', version: '>=27.0') # Marble.SourceList
 json_dep = dependency('json-glib-1.0') # Marble's vapi names Json types
 
 code_resources = gnome.compile_resources(
@@ -67,6 +68,7 @@ dependencies = [
     vala_dep,
     ghostty_dep,
     marble_dep,
+    marble_widgets_dep,
     json_dep
 ]
 

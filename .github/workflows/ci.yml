@@ -30,7 +30,7 @@ jobs:
       - name: Install build dependencies
         run: |
           dnf -y install meson ninja-build vala gcc gettext desktop-file-utils libappstream-glib \
-            pkgconfig'(gtk4)' pkgconfig'(granite-7)' pkgconfig'(libadwaita-1)' \
+            pkgconfig'(gtk4)' pkgconfig'(granite-7)' pkgconfig'(libadwaita-1)' pkgconfig'(marble-7)' \
             pkgconfig'(gtksourceview-5)' pkgconfig'(libspelling-1)' pkgconfig'(ghostty-gtk-1)' \
             pkgconfig'(libpeas-2)' pkgconfig'(libgit2-glib-1.0)' pkgconfig'(gee-0.8)' \
             pkgconfig'(json-glib-1.0)' pkgconfig'(libsoup-3.0)' pkgconfig'(fontconfig)' \

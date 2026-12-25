@@ -61,7 +61,7 @@ public class Scratch.Plugins.Lsp.Outline : Scratch.Services.SymbolOutline {
             return;
         }
 
-        var new_root = new Code.Widgets.SourceList.ExpandableItem (_("Symbols"));
+        var new_root = new Marble.SourceList.ExpandableItem (_("Symbols"));
         if (result != null && result.get_node_type () == Json.NodeType.ARRAY) {
             result.get_array ().foreach_element ((a, i, n) => add_symbol (new_root, n.get_object ()));
         }
@@ -76,7 +76,7 @@ public class Scratch.Plugins.Lsp.Outline : Scratch.Services.SymbolOutline {
     }
 
     /** DocumentSymbol (with children) or SymbolInformation (flat, with `location`). */
-    private void add_symbol (Code.Widgets.SourceList.ExpandableItem parent, Json.Object symbol) {
+    private void add_symbol (Marble.SourceList.ExpandableItem parent, Json.Object symbol) {
         Json.Object range;
         if (symbol.has_member ("selectionRange")) {
             range = symbol.get_object_member ("selectionRange");

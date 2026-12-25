@@ -47,7 +47,7 @@ public enum Scratch.Services.SymbolType {
     }
 }
 
-public interface Scratch.Services.SymbolItem : Code.Widgets.SourceList.ExpandableItem {
+public interface Scratch.Services.SymbolItem : Marble.SourceList.ExpandableItem {
     public abstract SymbolType symbol_type { get; set; default = SymbolType.OTHER;}
 }
 
@@ -70,8 +70,8 @@ public class Scratch.Services.SymbolOutline : Gtk.Box {
     protected static SymbolType[] filters; //Initialized by derived classes
     protected Gee.HashMap<SymbolType, SimpleAction> checks;
     protected Gtk.SearchEntry search_entry;
-    protected Code.Widgets.SourceList store;
-    protected new Code.Widgets.SourceList.ExpandableItem root;
+    protected Marble.SourceList store;
+    protected new Marble.SourceList.ExpandableItem root;
     protected Gtk.CssProvider source_list_style_provider;
     protected bool took_too_long;
 
@@ -88,8 +88,8 @@ public class Scratch.Services.SymbolOutline : Gtk.Box {
         insert_action_group (ACTION_GROUP, symbol_action_group);
 
         checks = new Gee.HashMap<SymbolType, SimpleAction> ();
-        store = new Code.Widgets.SourceList ();
-        root = new Code.Widgets.SourceList.ExpandableItem (_("Symbols"));
+        store = new Marble.SourceList ();
+        root = new Marble.SourceList.ExpandableItem (_("Symbols"));
         store.root.add (root);
 
         search_entry = new Gtk.SearchEntry () {
@@ -154,7 +154,7 @@ public class Scratch.Services.SymbolOutline : Gtk.Box {
     }
 
     public virtual void parse_symbols () {}
-    public virtual void add_tooltips (Code.Widgets.SourceList.ExpandableItem root) {}
+    public virtual void add_tooltips (Marble.SourceList.ExpandableItem root) {}
 
     protected void before_parse () {
         tool_box_sensitive = true;
@@ -248,8 +248,8 @@ public class Scratch.Services.SymbolOutline : Gtk.Box {
 
         // Do not exclude text search misses on Item with children as may
         // hide hits on its children
-        if (item is Code.Widgets.SourceList.ExpandableItem) {
-            var expandable = (Code.Widgets.SourceList.ExpandableItem)item;
+        if (item is Marble.SourceList.ExpandableItem) {
+            var expandable = (Marble.SourceList.ExpandableItem)item;
             if (expandable.n_children > 0) {
                 return true;
             }
