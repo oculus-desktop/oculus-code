@@ -431,7 +431,13 @@ namespace Scratch.FolderManager {
                                 path_item = new FileItem (file, view);
                             }
 
-                            add (path_item); // null parameter is silently ignored
+                            if (path_item != null) {
+                                add (path_item);
+                                var root = get_root_folder (this);
+                                if (root != null) {
+                                    root.child_added (path_item);
+                                }
+                            }
                         }
 
                         break;

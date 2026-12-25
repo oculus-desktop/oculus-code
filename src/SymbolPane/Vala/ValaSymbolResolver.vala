@@ -78,6 +78,11 @@ public class Code.Plugins.ValaSymbolResolver : Vala.SymbolResolver {
         base.visit_enum (s);
     }
 
+    public override void visit_error_domain (Vala.ErrorDomain s) {
+        symbols.add (s);
+        base.visit_error_domain (s);
+    }
+
     public override void visit_field (Vala.Field s) {
         symbols.add (s);
         base.visit_field (s);

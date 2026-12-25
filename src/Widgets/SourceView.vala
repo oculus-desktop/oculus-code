@@ -506,17 +506,14 @@ namespace Scratch.Widgets {
 
             update_font ();
 
+            var scheme_id = Scratch.settings.get_string ("style-scheme");
             if (settings.get_boolean ("follow-system-style")) {
                 var system_prefers_dark = Granite.Settings.get_default ().prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
-                if (system_prefers_dark) {
-                    source_buffer.style_scheme = style_scheme_manager.get_scheme ("elementary-dark");
-                } else {
-                    source_buffer.style_scheme = style_scheme_manager.get_scheme ("elementary-light");
-                }
-            } else {
-                var scheme = style_scheme_manager.get_scheme (Scratch.settings.get_string ("style-scheme"));
-                source_buffer.style_scheme = scheme ?? style_scheme_manager.get_scheme ("classic");
+                scheme_id = system_prefers_dark ? "elementary-dark" : "elementary-light";
             }
+
+            var scheme = style_scheme_manager.get_scheme (scheme_id);
+            source_buffer.style_scheme = scheme ?? style_scheme_manager.get_scheme ("classic");
 
             git_diff_gutter_renderer.set_style_scheme (source_buffer.style_scheme);
             style_changed (source_buffer.style_scheme);

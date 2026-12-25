@@ -125,6 +125,8 @@ private void the_tree_shows_a_project_and_follows_the_disk () {
     // New, removed and changed files
     make_file ("tree/src/added.txt", "new\n");
     wait_for (() => item_at (dir + "/src/added.txt") != null, "the new file");
+    wait_for (() => item_at (dir + "/src/added.txt").activatable != null, "the new mark");
+    assert_cmpstr (item_at (dir + "/src/added.txt").activatable_tooltip, EQ, "New");
     make_file ("tree/readme.txt", "changed\n");
     wait_for (() => item_at (dir + "/readme.txt").activatable != null, "the changed mark");
     assert_cmpstr (item_at (dir + "/readme.txt").activatable_tooltip, EQ, "Modified");
@@ -545,6 +547,8 @@ private void choose_symbol (Gtk.Widget outline, Scratch.Services.Document doc, s
 }
 
 private void vala_files_have_an_outline () {
+    // Following the system style must do without the elementary style schemes where they are not installed
+    Scratch.settings.set_boolean ("follow-system-style", true);
     var doc = open_doc (make_file ("outline/a.vala", """namespace Shapes {
     public errordomain Broken { BADLY }
     public delegate void Draw (int size);
@@ -573,7 +577,7 @@ private void vala_files_have_an_outline () {
 }
 """));
     var outline = outline_of (doc, "Square");
-    foreach (var name in new string[] { "Shapes", "Draw", "Sided", "Point", "Colour", "CORNERS", "title",
+    foreach (var name in new string[] { "Shapes", "Broken", "Draw", "Sided", "Point", "Colour", "CORNERS", "title",
                                         "resized", "sides", "edge" }) {
         wait_for (() => find_label (outline, name) != null, name);
     }
@@ -589,6 +593,7 @@ private void vala_files_have_an_outline () {
 
     choose_symbol (outline, doc, "title", 16);
     doc.show_outline (false);
+    Scratch.settings.set_boolean ("follow-system-style", false);
 }
 
 private void c_files_have_an_outline_from_ctags () {

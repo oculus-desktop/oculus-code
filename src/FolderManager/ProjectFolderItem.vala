@@ -99,6 +99,17 @@ namespace Scratch.FolderManager {
             }
         }
 
+        // A file or folder that appeared in a folder already loaded, so that it gets its git marks too
+        public void child_added (Item item) {
+            var rel_path = file.file.get_relative_path (item.file.file);
+            visible_item_list.prepend ({rel_path, item});
+
+            if (monitored_repo != null) {
+                monitored_repo.update_status_map ();
+                deprioritize_git_ignored ();
+            }
+        }
+
         public void child_folder_loaded (FolderItem folder) {
             foreach (var child in folder.children) {
                 if (child is Item) {
