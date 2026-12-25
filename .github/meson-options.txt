@@ -1,0 +1,2 @@
+# As the Flatpak builds it
+-Dhave_pkexec=false

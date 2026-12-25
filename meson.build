@@ -118,6 +118,7 @@ subdir('src')
 if get_option('plugins')
     subdir('plugins')
 endif
+subdir('tests')
 subdir('po')
 
 gnome.post_install(glib_compile_schemas: true)

@@ -1,0 +1,22 @@
+# Build dependencies of this Flatpak app (no RPM spec), as in .github/workflows/ci.yml
+pkgconfig(glib-2.0)
+pkgconfig(gee-0.8)
+pkgconfig(gtk4)
+pkgconfig(granite-7)
+pkgconfig(libadwaita-1)
+pkgconfig(marble-7)
+pkgconfig(marble-core-1)
+pkgconfig(gtksourceview-5)
+pkgconfig(libspelling-1)
+pkgconfig(ghostty-gtk-1)
+pkgconfig(libpeas-2)
+pkgconfig(libgit2-glib-1.0)
+pkgconfig(json-glib-1.0)
+pkgconfig(libsoup-3.0)
+pkgconfig(fontconfig)
+pkgconfig(pangoft2)
+vala-devel
+editorconfig-devel
+# GSettings schemas and programs the tests use
+gsettings-desktop-schemas
+git-core

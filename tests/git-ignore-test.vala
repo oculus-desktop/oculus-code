@@ -20,6 +20,13 @@ void put_file (string root, string relative, string content) {
 
 int main () {
     var root = Environment.get_variable ("GIT_IGNORE_TEST_DIR");
+    if (root == null) {
+        try {
+            root = DirUtils.make_tmp ("git-ignore-XXXXXX");
+        } catch (Error e) {
+            error ("%s", e.message);
+        }
+    }
     try {
         Process.spawn_sync (root, { "git", "init", "-q", "." }, null, SpawnFlags.SEARCH_PATH, null);
     } catch (Error e) {
