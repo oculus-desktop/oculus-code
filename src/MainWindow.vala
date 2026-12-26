@@ -517,6 +517,10 @@ public class Scratch.MainWindow : Gtk.ApplicationWindow {
 
         child = hp1;
 
+        // Stained Glass lets the window be see-through, so what is under the header bar is painted
+        add_css_class ("glass");
+        vp.add_css_class (Granite.STYLE_CLASS_BACKGROUND);
+
         var size_group = new Gtk.SizeGroup (Gtk.SizeGroupMode.VERTICAL);
         size_group.add_widget (sidebar.headerbar);
         size_group.add_widget (toolbar);
