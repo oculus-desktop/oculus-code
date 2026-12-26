@@ -459,6 +459,7 @@ public static int main (string[] args) {
     // A session bus of the test's own: nothing of the desktop's is reached or started
     // Bringing the bus up also forgets the display, which is still wanted
     var display = Environment.get_variable ("DISPLAY");
+    var wayland = Environment.get_variable ("WAYLAND_DISPLAY");
     var bus = new TestDBus (TestDBusFlags.NONE);
     bus.up ();
     // The same one stands in for the system bus: the machine's own is not for tests either
@@ -467,6 +468,9 @@ public static int main (string[] args) {
         Environment.set_variable ("DISPLAY", display, true);
     }
 
+    if (wayland != null) {
+        Environment.set_variable ("WAYLAND_DISPLAY", wayland, true);
+    }
 
     if (!Gtk.init_check ()) {
         return 77;

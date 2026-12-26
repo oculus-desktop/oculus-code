@@ -54,6 +54,27 @@ void check_parsed (string name, Gee.List<Scratch.Plugins.Tasks.Task> tasks, stri
     assert_true (found);
 }
 
+// A folder of the case's own for its projects, removed again afterwards
+string projects;
+
+void set_up (void* fixture) {
+    try {
+        projects = DirUtils.make_tmp ("tasks-test-XXXXXX");
+    } catch (Error e) {
+        error ("%s", e.message);
+    }
+
+    Environment.set_variable ("TASKS_TEST_DIR", projects, true);
+}
+
+void tear_down (void* fixture) {
+    try {
+        new Subprocess (SubprocessFlags.NONE, "rm", "-rf", projects).wait_check ();
+    } catch (Error e) {
+        error ("%s", e.message);
+    }
+}
+
 void dotnet_case () {
     var dotnet = make_project ("dotnet", files ({
         "App.csproj", "<Project/>", "global.json", "{}",
@@ -151,16 +172,18 @@ void empty_case () {
 
 int main (string[] args) {
     Test.init (ref args);
-    Environment.set_variable ("TASKS_TEST_DIR", Environment.get_tmp_dir () + "/tasks-test-" + Random.next_int ().to_string (), true);
-    Test.add_func ("/tasks/dotnet", dotnet_case);
-    Test.add_func ("/tasks/maven", maven_case);
-    Test.add_func ("/tasks/gradle", gradle_case);
-    Test.add_func ("/tasks/python", python_case);
-    Test.add_func ("/tasks/rails", rails_case);
-    Test.add_func ("/tasks/rust", rust_case);
-    Test.add_func ("/tasks/golang", golang_case);
-    Test.add_func ("/tasks/generic", generic_case);
+    var suite = new TestSuite ("tasks");
+    suite.add (new TestCase ("dotnet", set_up, (fixture) => dotnet_case (), tear_down));
+    suite.add (new TestCase ("maven", set_up, (fixture) => maven_case (), tear_down));
+    suite.add (new TestCase ("gradle", set_up, (fixture) => gradle_case (), tear_down));
+    suite.add (new TestCase ("python", set_up, (fixture) => python_case (), tear_down));
+    suite.add (new TestCase ("rails", set_up, (fixture) => rails_case (), tear_down));
+    suite.add (new TestCase ("rust", set_up, (fixture) => rust_case (), tear_down));
+    suite.add (new TestCase ("golang", set_up, (fixture) => golang_case (), tear_down));
+    suite.add (new TestCase ("generic", set_up, (fixture) => generic_case (), tear_down));
+    suite.add (new TestCase ("empty", set_up, (fixture) => empty_case (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
+    // Nothing to set up
     Test.add_func ("/tasks/parsers", parsers_case);
-    Test.add_func ("/tasks/empty", empty_case);
     return Test.run ();
 }

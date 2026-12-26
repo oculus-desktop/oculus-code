@@ -13,12 +13,15 @@ void put_file (string root, string relative, string content) {
 class Repository : Object {
     private File project;
     private Ggit.Repository repo;
+    // Set when the case made the folder itself, and so removes it
+    private string? made;
 
     public void set_up (void* fixture) {
         var root = Environment.get_variable ("GIT_IGNORE_TEST_DIR");
         if (root == null) {
             try {
                 root = DirUtils.make_tmp ("git-ignore-XXXXXX");
+                made = root;
             } catch (Error e) {
                 error ("%s", e.message);
             }
@@ -64,6 +67,15 @@ class Repository : Object {
 
     public void tear_down (void* fixture) {
         repo = null;
+        if (made != null) {
+            try {
+                Process.spawn_sync (null, { "rm", "-rf", made }, null, SpawnFlags.SEARCH_PATH, null);
+            } catch (Error e) {
+                error ("rm: %s", e.message);
+            }
+
+            made = null;
+        }
     }
 }
 

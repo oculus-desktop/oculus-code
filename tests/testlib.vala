@@ -267,6 +267,7 @@ public bool prepare_home () {
     DirUtils.create_with_parents (root + "/home", 0755);
     // Bringing the bus up also forgets the display, which is still wanted
     var display = Environment.get_variable ("DISPLAY");
+    var wayland = Environment.get_variable ("WAYLAND_DISPLAY");
     bus = new TestDBus (TestDBusFlags.NONE);
     bus.up ();
     // The same one stands in for the system bus: the machine's own is not for tests either
@@ -275,6 +276,9 @@ public bool prepare_home () {
         Environment.set_variable ("DISPLAY", display, true);
     }
 
+    if (wayland != null) {
+        Environment.set_variable ("WAYLAND_DISPLAY", wayland, true);
+    }
 
     return Gtk.init_check ();
 }

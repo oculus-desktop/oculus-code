@@ -2,6 +2,23 @@
 private GtkSource.LanguageManager manager;
 private int gsv_messages = 0;
 
+// A manager over our definitions and the system's, made anew for each case, with no complaints counted yet
+void set_up (void* fixture) {
+    gsv_messages = 0;
+    manager = new GtkSource.LanguageManager ();
+    // The schema used to validate definitions lives next to the system ones, so keep the default paths
+    string[] paths = { Environment.get_variable ("LANG_SPECS_DIR") };
+    foreach (var path in manager.get_search_path ()) {
+        paths += path;
+    }
+
+    manager.set_search_path (paths);
+}
+
+void tear_down (void* fixture) {
+    manager = null;
+}
+
 void files_are_recognised () {
     string[,] cases = { { "main.zig", "zig" }, { "build.zig.zon", "zig" }, { "justfile", "just" }, { "x.just", "just" } };
     for (int i = 0; i < cases.length[0]; i++) {
@@ -34,15 +51,9 @@ int main (string[] args) {
         stderr.printf ("GtkSourceView: %s\n", message);
         gsv_messages++;
     });
-    manager = new GtkSource.LanguageManager ();
-    // The schema used to validate definitions lives next to the system ones, so keep the default paths
-    string[] paths = { Environment.get_variable ("LANG_SPECS_DIR") };
-    foreach (var path in manager.get_search_path ()) {
-        paths += path;
-    }
-
-    manager.set_search_path (paths);
-    Test.add_func ("/languages/recognised", files_are_recognised);
-    Test.add_func ("/languages/highlight", definitions_highlight_without_complaint);
+    var suite = new TestSuite ("languages");
+    suite.add (new TestCase ("recognised", set_up, (fixture) => files_are_recognised (), tear_down));
+    suite.add (new TestCase ("highlight", set_up, (fixture) => definitions_highlight_without_complaint (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
     return Test.run ();
 }
