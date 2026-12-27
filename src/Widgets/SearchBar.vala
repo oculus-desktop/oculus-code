@@ -256,7 +256,9 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
 
         // Connecting to some signals
         search_entry.bind_property ("text", search_settings, "search-text", SYNC_CREATE);
+        update_case_sensitivity ();
         search_entry.changed.connect (() => {
+            update_case_sensitivity ();
             update_search_widgets ();
             this.window.folder_manager_view.clear_badges ();
         });
@@ -426,23 +428,7 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
     private void on_settings_changed (string key) {
         switch (key) {
             case "case-sensitive-search":
-                switch (settings.get_enum ("case-sensitive-search")) {
-                    case CaseSensitiveMode.NEVER:
-                        search_settings.case_sensitive = false;
-                        break;
-                    case CaseSensitiveMode.MIXED:
-                        search_settings.case_sensitive = !(
-                            search_entry.text.up () == search_entry.text ||
-                            search_entry.text.down () == search_entry.text
-                        );
-                        break;
-                    case CaseSensitiveMode.ALWAYS:
-                        search_settings.case_sensitive = true;
-                        break;
-                    default:
-                        assert_not_reached ();
-                }
-
+                update_case_sensitivity ();
                 update_search_widgets ();
                 break;
             case "cyclic-search":
@@ -453,6 +439,26 @@ public class Scratch.Widgets.SearchBar : Gtk.Box { //TODO In Gtk4 use a BinLayou
             default:
                 // Don't update widgets for non-search settings change
                 return;
+        }
+    }
+
+    // Mixed case is sensitive only when the term has both, so it is worked out again as the term changes
+    private void update_case_sensitivity () {
+        switch (settings.get_enum ("case-sensitive-search")) {
+            case CaseSensitiveMode.NEVER:
+                search_settings.case_sensitive = false;
+                break;
+            case CaseSensitiveMode.MIXED:
+                search_settings.case_sensitive = !(
+                    search_entry.text.up () == search_entry.text ||
+                    search_entry.text.down () == search_entry.text
+                );
+                break;
+            case CaseSensitiveMode.ALWAYS:
+                search_settings.case_sensitive = true;
+                break;
+            default:
+                assert_not_reached ();
         }
     }
 

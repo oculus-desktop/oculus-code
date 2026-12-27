@@ -259,6 +259,55 @@ private static void finds_and_steps_through_matches () {
     close_all ();
 }
 
+private static Scratch.Widgets.SearchBar? find_search_bar (Gtk.Widget widget) {
+    if (widget is Scratch.Widgets.SearchBar) {
+        return (Scratch.Widgets.SearchBar) widget;
+    }
+
+    for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        var found = find_search_bar (child);
+        if (found != null) {
+            return found;
+        }
+    }
+
+    return null;
+}
+
+private static void assert_matches (string term, int expected) {
+    var bar = find_search_bar (window);
+    assert_nonnull (bar);
+    activate_action (Scratch.MainWindow.ACTION_FIND, new Variant.string (term));
+    // The count is -1 until the buffer has been scanned
+    settle (300);
+    wait_for (() => (int) bar.search_occurrences >= 0, "the matches to be counted");
+    assert_cmpint ((int) bar.search_occurrences, EQ, expected);
+}
+
+private static void mixed_case_follows_what_is_typed () {
+    open_doc (make_file ("mixed-case.txt", "foo Foo\n"));
+    assert_matches ("Foo", 1);
+    assert_matches ("foo", 2);
+    close_all ();
+}
+
+private static void a_saved_case_setting_applies_to_a_new_window () {
+    Scratch.settings.set_enum ("case-sensitive-search", Scratch.CaseSensitiveMode.ALWAYS);
+    var first = window;
+    window = new Scratch.MainWindow (false);
+    window.present ();
+    settle (300);
+
+    open_doc (make_file ("always-case.txt", "foo Foo\n"));
+    assert_matches ("foo", 1);
+    close_all ();
+
+    window.destroy ();
+    window = first;
+    window.present ();
+    Scratch.settings.reset ("case-sensitive-search");
+}
+
 private static void moves_between_tabs_and_closes_them () {
     var a = open_doc (make_file ("tabs/a.txt", "a"));
     open_doc (make_file ("tabs/b.txt", "b"));
@@ -506,6 +555,8 @@ public static int main (string[] args) {
     add_case (documents_suite, "undo-duplicate-clear", undo_redo_duplicate_and_clear_lines);
     add_case (documents_suite, "trailing-spaces", trailing_spaces_are_stripped);
     add_case (documents_suite, "find", finds_and_steps_through_matches);
+    add_case (documents_suite, "find-mixed-case", mixed_case_follows_what_is_typed);
+    add_case (documents_suite, "find-saved-case", a_saved_case_setting_applies_to_a_new_window);
     add_case (documents_suite, "tabs", moves_between_tabs_and_closes_them);
     add_case (documents_suite, "new-tab", a_new_tab_is_an_unsaved_file);
     TestSuite.get_root ().add_suite ((owned) documents_suite);
