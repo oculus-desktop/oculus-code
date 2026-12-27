@@ -5,6 +5,7 @@ test_env = environment()
 test_env.set('GSETTINGS_BACKEND', 'memory')
 test_env.set('GSETTINGS_SCHEMA_DIR', meson.current_build_dir())
 test_env.set('LANG_SPECS_DIR', src / 'data' / 'language-specs')
+test_env.set('STYLES_DIR', src / 'data' / 'styles')
 test_env.prepend('PATH', meson.current_source_dir() / 'lsp')
 
 test_schemas = custom_target('test-schemas',
@@ -48,6 +49,12 @@ test('lsp-client', executable('rpc-test',
     src / 'src' / 'Services' / 'HostExec.vala',
     dependencies: [gtk_dep, gtksourceview_dep, json_dep, gee_dep, posix_dep, gio_unix_dep],
     c_args: ['-DGETTEXT_PACKAGE="test"'],
+    build_by_default: false
+), env: test_env)
+
+test('color-scheme', executable('color-scheme-test',
+    'color-scheme-test.vala',
+    dependencies: [codecore_dep, meson.get_compiler('c').find_library('m')],
     build_by_default: false
 ), env: test_env)
 

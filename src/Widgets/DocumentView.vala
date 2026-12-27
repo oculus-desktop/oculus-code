@@ -161,6 +161,7 @@ public class Scratch.Widgets.DocumentView : Gtk.Box {
         Scratch.settings.changed["follow-system-style"].connect (update_inline_tab_colors);
         var granite_settings = Granite.Settings.get_default ();
         granite_settings.notify["prefers-color-scheme"].connect (update_inline_tab_colors);
+        Marble.DesktopTheme.get_default ().notify["name"].connect (update_inline_tab_colors);
 
         notify["outline-visible"].connect (update_outline_visible);
         Scratch.saved_state.bind ("outline-width", this, "outline-width", DEFAULT);
@@ -180,17 +181,7 @@ public class Scratch.Widgets.DocumentView : Gtk.Box {
     }
 
     private void update_inline_tab_colors () {
-        var style_scheme = "";
-        if (settings.get_boolean ("follow-system-style")) {
-            var system_prefers_dark = Granite.Settings.get_default ().prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
-            if (system_prefers_dark) {
-                style_scheme = "elementary-dark";
-            } else {
-                style_scheme = "elementary-light";
-            }
-        } else {
-            style_scheme = Scratch.settings.get_string ("style-scheme");
-        }
+        var style_scheme = Scratch.Services.ColorScheme.current ();
 
         var sssm = GtkSource.StyleSchemeManager.get_default ();
         if (style_scheme in sssm.scheme_ids) {

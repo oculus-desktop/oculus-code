@@ -179,9 +179,9 @@
       <description>Oculus: after saving, ask the language server to format the document and save again if it changed anything.</description>
     </key>
     <key name="style-scheme" type="s">
-      <default>'elementary-light'</default>
+      <default>'watson-light'</default>
       <summary>Preferred Style Scheme</summary>
-      <description>Set the preferred style scheme.</description>
+      <description>Set the preferred style scheme. watson-light and watson-dark stand for the light and dark schemes of the desktop theme.</description>
     </key>
     <key name="focused-document" type="s">
       <default>''</default>
@@ -216,7 +216,7 @@
     <key name="follow-system-style" type="b">
       <default>true</default>
       <summary>Follow the FreeDesktop.org dark style preference</summary>
-      <description>Use the Dark style if the system prefers a dark style, or elementary Light otherwise. Overrides control of prefer-dark-style.</description>
+      <description>Use the desktop theme's dark scheme if the system prefers a dark style, and its light scheme otherwise. Overrides control of prefer-dark-style.</description>
     </key>
     <key name="cyclic-search" type="b">
       <default>false</default>

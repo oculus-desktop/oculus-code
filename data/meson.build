@@ -14,8 +14,10 @@ foreach i : icon_sizes
 endforeach
 
 install_data([
-  'styles/elementary-dark.xml',
-  'styles/elementary-light.xml',
+  'styles/tokyo-day.xml',
+  'styles/tokyo-night.xml',
+  'styles/watson-dark.xml',
+  'styles/watson-light.xml',
   'styles/elementary-highcontrast-light.xml',
 ], install_dir: get_option('datadir') / 'gtksourceview-5' / 'styles')
 

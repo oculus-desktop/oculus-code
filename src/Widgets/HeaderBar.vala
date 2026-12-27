@@ -16,11 +16,12 @@ public class Scratch.HeaderBar : Granite.Bin {
     public Gtk.ToggleButton sidebar_button { get; private set; }
     public Gtk.ToggleButton terminal_button { get; private set; }
 
-    private const string STYLE_SCHEME_HIGH_CONTRAST = "elementary-highcontrast-light";
-    private const string STYLE_SCHEME_LIGHT = "elementary-light";
-    private const string STYLE_SCHEME_DARK = "elementary-dark";
-
     private Gtk.HeaderBar header_bar;
+    private Gtk.CheckButton color_button_light;
+    private Gtk.CheckButton color_button_dark;
+    // The preview colors of the three scheme buttons, by button
+    private HashTable<Gtk.CheckButton, Gtk.CssProvider> preview_providers =
+        new HashTable<Gtk.CheckButton, Gtk.CssProvider> (direct_hash, direct_equal);
 
     public HeaderBar () {
         Object ();
@@ -164,19 +165,19 @@ public class Scratch.HeaderBar : Granite.Bin {
             group = color_button_none,
             halign = Gtk.Align.CENTER
         };
-        style_color_button (color_button_white, STYLE_SCHEME_HIGH_CONTRAST);
+        style_color_button (color_button_white, Scratch.Services.ColorScheme.HIGH_CONTRAST);
 
-        var color_button_light = new Gtk.CheckButton () {
+        color_button_light = new Gtk.CheckButton () {
             group = color_button_none,
             halign = Gtk.Align.CENTER
         };
-        style_color_button (color_button_light, STYLE_SCHEME_LIGHT);
 
-        var color_button_dark = new Gtk.CheckButton () {
+        color_button_dark = new Gtk.CheckButton () {
             group = color_button_none,
             halign = Gtk.Align.CENTER
         };
-        style_color_button (color_button_dark, STYLE_SCHEME_DARK);
+        preview_theme_schemes ();
+        Marble.DesktopTheme.get_default ().notify["name"].connect (preview_theme_schemes);
 
         var color_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 3) {
             homogeneous = true,
@@ -297,13 +298,15 @@ public class Scratch.HeaderBar : Granite.Bin {
         );
 
         switch (Scratch.settings.get_string ("style-scheme")) {
-            case STYLE_SCHEME_HIGH_CONTRAST:
+            case Scratch.Services.ColorScheme.HIGH_CONTRAST:
                 color_button_white.active = true;
                 break;
-            case STYLE_SCHEME_LIGHT:
+            case Scratch.Services.ColorScheme.LIGHT:
+            case "elementary-light":
                 color_button_light.active = true;
                 break;
-            case STYLE_SCHEME_DARK:
+            case Scratch.Services.ColorScheme.DARK:
+            case "elementary-dark":
                 color_button_dark.active = true;
                 break;
             default:
@@ -316,7 +319,7 @@ public class Scratch.HeaderBar : Granite.Bin {
             }
 
             Scratch.settings.set_boolean ("prefer-dark-style", true);
-            Scratch.settings.set_string ("style-scheme", STYLE_SCHEME_DARK);
+            Scratch.settings.set_string ("style-scheme", Scratch.Services.ColorScheme.DARK);
         });
 
         color_button_light.notify["active"].connect (() => {
@@ -325,7 +328,7 @@ public class Scratch.HeaderBar : Granite.Bin {
             }
 
             Scratch.settings.set_boolean ("prefer-dark-style", false);
-            Scratch.settings.set_string ("style-scheme", STYLE_SCHEME_LIGHT);
+            Scratch.settings.set_string ("style-scheme", Scratch.Services.ColorScheme.LIGHT);
         });
 
         color_button_white.notify["active"].connect (() => {
@@ -334,8 +337,15 @@ public class Scratch.HeaderBar : Granite.Bin {
             }
 
             Scratch.settings.set_boolean ("prefer-dark-style", false);
-            Scratch.settings.set_string ("style-scheme", STYLE_SCHEME_HIGH_CONTRAST);
+            Scratch.settings.set_string ("style-scheme", Scratch.Services.ColorScheme.HIGH_CONTRAST);
         });
+    }
+
+    // The Light and Dark buttons show the desktop theme's schemes
+    private void preview_theme_schemes () {
+        var theme = Marble.DesktopTheme.get_default ().name;
+        style_color_button (color_button_light, Scratch.Services.ColorScheme.for_theme (theme, false));
+        style_color_button (color_button_dark, Scratch.Services.ColorScheme.for_theme (theme, true));
     }
 
     private void style_color_button (Gtk.CheckButton color_button, string style_id) {
@@ -392,27 +402,28 @@ public class Scratch.HeaderBar : Granite.Bin {
             }
         """.printf (background, foreground);
 
-            var css_provider = new Gtk.CssProvider ();
-
+            var css_provider = preview_providers[color_button];
+            if (css_provider == null) {
+                css_provider = new Gtk.CssProvider ();
+                preview_providers[color_button] = css_provider;
+                color_button.add_css_class (Granite.STYLE_CLASS_COLOR_BUTTON);
+                color_button.get_style_context ().add_provider (css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+            }
             css_provider.load_from_string (style_css);
-
-            color_button.add_css_class (Granite.STYLE_CLASS_COLOR_BUTTON);
-            color_button.get_style_context ().add_provider (css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
             color_button.tooltip_text = scheme.name;
         } else if (scheme != null || background == "" || foreground == "") {
             //Fallback to standard radio buttons (should not happen)
             switch (style_id) {
-                case STYLE_SCHEME_LIGHT:
-                    color_button.label = _("Light");
-                    break;
-                case STYLE_SCHEME_DARK:
-                    color_button.label = _("Dark");
-                    break;
-                case STYLE_SCHEME_HIGH_CONTRAST:
+                case Scratch.Services.ColorScheme.HIGH_CONTRAST:
                     color_button.label = _("Contrast");
                     break;
+                case "watson-light":
+                case "tokyo-day":
+                    color_button.label = _("Light");
+                    break;
                 default:
-                    assert_not_reached ();
+                    color_button.label = _("Dark");
+                    break;
             }
         }
     }

@@ -35,6 +35,7 @@ code_files = files(
     'FolderManager/FolderItem.vala',
     'FolderManager/Item.vala',
     'FolderManager/ProjectFolderItem.vala',
+    'Services/ColorScheme.vala',
     'Services/CommentToggler.vala',
     'Services/Document.vala',
     'Services/DocumentManager.vala',

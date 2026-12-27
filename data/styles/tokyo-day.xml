@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<style-scheme id="tokyo-day" _name="Tokyo Day" version="1.0">
+  <author>Oculus Desktop Project</author>
+  <_description>A day version of Tokyo Night, for the Tokyo theme in the light style</_description>
+  <metadata>
+    <property name="variant">light</property>
+  </metadata>
+
+  <color name="bg" value="#e1e2e7"/>
+  <color name="fg" value="#343b58"/>
+  <color name="line" value="#ececf1"/>
+  <color name="sel" value="#b7c1e3"/>
+  <color name="dim" value="#4c5478"/>
+  <color name="com" value="#5b6288"/>
+  <color name="kw" value="#7847bd"/>
+  <color name="str" value="#4a662e"/>
+  <color name="num" value="#955000"/>
+  <color name="type" value="#006580"/>
+  <color name="func" value="#2562b8"/>
+  <color name="const" value="#006a83"/>
+  <color name="yellow" value="#7b5f36"/>
+  <color name="pink" value="#c5005f"/>
+  <color name="err" value="#b53737"/>
+
+  <!-- Global Settings -->
+  <style name="text"                        foreground="fg" background="bg"/>
+  <style name="selection"                   background="sel"/>
+  <style name="selection-unfocused"         background="sel"/>
+  <style name="cursor"                      foreground="fg"/>
+  <style name="secondary-cursor"            foreground="dim"/>
+  <style name="current-line"                background="line"/>
+  <style name="current-line-number"         foreground="fg" background="line" bold="true"/>
+  <style name="line-numbers"                foreground="dim" background="bg"/>
+  <style name="background-pattern"          background="line"/>
+  <style name="draw-spaces"                 foreground="com"/>
+  <style name="right-margin"                foreground="dim" background="line"/>
+
+  <!-- Matching -->
+  <style name="bracket-match"               foreground="fg" background="sel" bold="true"/>
+  <style name="bracket-mismatch"            foreground="bg" background="err"/>
+  <style name="search-match"                foreground="bg" background="yellow"/>
+
+  <!-- Comments -->
+  <style name="def:comment"                 foreground="com"/>
+  <style name="def:shebang"                 foreground="com" bold="true"/>
+  <style name="def:doc-comment-element"     italic="true"/>
+
+  <!-- Values -->
+  <style name="def:constant"                foreground="const"/>
+  <style name="def:string"                  foreground="str"/>
+  <style name="def:character"               foreground="str"/>
+  <style name="def:special-char"            foreground="const"/>
+  <style name="def:number"                  foreground="num"/>
+  <style name="def:decimal"                 foreground="num"/>
+  <style name="def:floating-point"          foreground="num"/>
+  <style name="def:base-n-integer"          foreground="num"/>
+  <style name="def:boolean"                 foreground="num"/>
+
+  <!-- Code -->
+  <style name="def:identifier"              foreground="func"/>
+  <style name="def:function"                foreground="func"/>
+  <style name="def:statement"               foreground="kw"/>
+  <style name="def:keyword"                 foreground="kw"/>
+  <style name="def:type"                    foreground="type"/>
+  <style name="def:operator"                foreground="const"/>
+  <style name="def:preprocessor"            foreground="kw"/>
+  <style name="def:error"                   foreground="err" bold="true"/>
+  <style name="def:note"                    foreground="pink" bold="true"/>
+  <style name="def:net-address"             italic="true" underline="single"/>
+
+  <!-- Markup -->
+  <style name="def:emphasis"                italic="true"/>
+  <style name="def:strong-emphasis"         foreground="num" bold="true"/>
+  <style name="def:inline-code"             foreground="str"/>
+  <style name="def:insertion"               underline="single"/>
+  <style name="def:deletion"                strikethrough="true"/>
+  <style name="def:link-text"               foreground="func"/>
+  <style name="def:link-symbol"             foreground="com" bold="true"/>
+  <style name="def:link-destination"        foreground="com" italic="true" underline="single"/>
+  <style name="def:heading"                 foreground="yellow" bold="true"/>
+  <style name="def:thematic-break"          foreground="yellow"/>
+  <style name="def:preformatted-section"    foreground="str"/>
+  <style name="def:list-marker"             foreground="num"/>
+
+  <!-- Language specific styles -->
+  <style name="diff:added-line"             foreground="str"/>
+  <style name="diff:removed-line"           foreground="err"/>
+  <style name="diff:changed-line"           foreground="yellow"/>
+  <style name="diff:special-case"           use-style="def:constant"/>
+  <style name="diff:location"               use-style="def:statement"/>
+  <style name="diff:diff-file"              use-style="def:type"/>
+
+  <style name="xml:tags"                    foreground="type"/>
+  <style name="xml:attribute-name"          foreground="kw"/>
+  <style name="xml:namespace"               foreground="str" bold="true"/>
+  <style name="js:built-in-constructor"     use-style="def:identifier"/>
+  <style name="latex:display-math"          foreground="kw"/>
+  <style name="latex:command"               foreground="str" bold="true"/>
+  <style name="latex:include"               use-style="def:preprocessor"/>
+  <style name="sh:variable"                 foreground="kw"/>
+
+  <!-- legacy styles for old lang files -->
+  <style name="Others"                      foreground="str" bold="true"/>
+  <style name="Others 2"                    foreground="const"/>
+  <style name="Others 3"                    foreground="kw"/>
+
+</style-scheme>

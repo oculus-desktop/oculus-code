@@ -492,6 +492,85 @@ private static void add_case (TestSuite suite, string name, owned TestFunc body)
     suite.add (new TestCase (name, scenario.set_up, scenario.run, scenario.tear_down));
 }
 
+// A stand-in settings portal, which answers from a thread of its own because the theme reader calls it synchronously
+[DBus (name = "org.freedesktop.portal.Settings")]
+public class FakePortal : Object {
+    public signal void setting_changed (string namespace_, string key, Variant value);
+
+    private DBusConnection connection;
+    private MainContext context = new MainContext ();
+
+    [DBus (name = "Read")]
+    public Variant read_setting (string namespace_, string key) throws DBusError, IOError {
+        if (namespace_ != "io.elementary.settings-daemon.interface" || key != "theme") {
+            throw new DBusError.FAILED ("Requested setting not found");
+        }
+        return new Variant.variant (new Variant.string ("watson"));
+    }
+
+    [DBus (visible = false)]
+    public void serve (string address) {
+        var ready = new AsyncQueue<string> ();
+        new Thread<void*> ("portal", () => {
+            context.push_thread_default ();
+            try {
+                connection = new DBusConnection.for_address_sync (
+                    address, DBusConnectionFlags.AUTHENTICATION_CLIENT | DBusConnectionFlags.MESSAGE_BUS_CONNECTION
+                );
+                connection.register_object ("/org/freedesktop/portal/desktop", this);
+                connection.call_sync (
+                    "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                    new Variant ("(su)", "org.freedesktop.portal.Desktop", 4), null, DBusCallFlags.NONE, -1
+                );
+            } catch (Error e) {
+                error (e.message);
+            }
+            ready.push ("ready");
+            new MainLoop (context).run ();
+            return null;
+        });
+        ready.pop ();
+    }
+
+    [DBus (visible = false)]
+    public void switch_theme (string name) {
+        try {
+            connection.emit_signal (
+                null, "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings", "SettingChanged",
+                new Variant ("(ssv)", "io.elementary.settings-daemon.interface", "theme", new Variant.string (name))
+            );
+        } catch (Error e) {
+            error (e.message);
+        }
+        wait_for (() => Marble.DesktopTheme.get_default ().name == name, "the theme " + name);
+        settle ();
+    }
+}
+
+private static FakePortal portal;
+
+private static void the_scheme_follows_the_desktop_theme () {
+    var doc = open_doc (make_file ("theme.py", "print('hello')\n"));
+    var buffer = (GtkSource.Buffer) doc.source_view.buffer;
+    Scratch.settings.set_boolean ("follow-system-style", false);
+
+    Scratch.settings.set_string ("style-scheme", "watson-dark");
+    wait_for (() => buffer.style_scheme.id == "watson-dark", "Watson's scheme");
+    portal.switch_theme ("tokyo");
+    assert_cmpstr (buffer.style_scheme.id, EQ, "tokyo-night");
+
+    // A scheme chosen otherwise stays
+    Scratch.settings.set_string ("style-scheme", "elementary-highcontrast-light");
+    wait_for (() => buffer.style_scheme.id == "elementary-highcontrast-light", "the chosen scheme");
+    portal.switch_theme ("stained-glass");
+    assert_cmpstr (buffer.style_scheme.id, EQ, "elementary-highcontrast-light");
+
+    portal.switch_theme ("watson");
+    Scratch.settings.reset ("style-scheme");
+    Scratch.settings.reset ("follow-system-style");
+    close_all ();
+}
+
 public static int main (string[] args) {
     try {
         root = DirUtils.make_tmp ("code-test-XXXXXX");
@@ -520,6 +599,17 @@ public static int main (string[] args) {
     if (wayland != null) {
         Environment.set_variable ("WAYLAND_DISPLAY", wayland, true);
     }
+
+    // Where GtkSourceView looks for the app's colour schemes
+    try {
+        DirUtils.create_with_parents (root + "/home/data/gtksourceview-5", 0755);
+        File.new_for_path (root + "/home/data/gtksourceview-5/styles")
+            .make_symbolic_link (Environment.get_variable ("STYLES_DIR"));
+    } catch (Error e) {
+        error ("%s", e.message);
+    }
+    portal = new FakePortal ();
+    portal.serve (bus.get_bus_address ());
 
     if (!Gtk.init_check ()) {
         return 77;
@@ -563,6 +653,7 @@ public static int main (string[] args) {
     var window_suite = new TestSuite ("window");
     add_case (window_suite, "zoom", zoom_stays_within_limits);
     add_case (window_suite, "sidebar", toggles_the_sidebar);
+    add_case (window_suite, "desktop-theme", the_scheme_follows_the_desktop_theme);
     TestSuite.get_root ().add_suite ((owned) window_suite);
     var project_suite = new TestSuite ("project");
     add_case (project_suite, "git", a_git_project_in_the_sidebar);

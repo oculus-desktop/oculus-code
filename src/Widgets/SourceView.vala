@@ -162,6 +162,7 @@ namespace Scratch.Widgets {
 
             var granite_settings = Granite.Settings.get_default ();
             granite_settings.notify["prefers-color-scheme"].connect (restore_settings);
+            Marble.DesktopTheme.get_default ().notify["name"].connect (restore_settings);
 
 
             cut_clipboard.connect (() => {
@@ -506,13 +507,7 @@ namespace Scratch.Widgets {
 
             update_font ();
 
-            var scheme_id = Scratch.settings.get_string ("style-scheme");
-            if (settings.get_boolean ("follow-system-style")) {
-                var system_prefers_dark = Granite.Settings.get_default ().prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
-                scheme_id = system_prefers_dark ? "elementary-dark" : "elementary-light";
-            }
-
-            var scheme = style_scheme_manager.get_scheme (scheme_id);
+            var scheme = style_scheme_manager.get_scheme (Scratch.Services.ColorScheme.current ());
             source_buffer.style_scheme = scheme ?? style_scheme_manager.get_scheme ("classic");
 
             git_diff_gutter_renderer.set_style_scheme (source_buffer.style_scheme);
