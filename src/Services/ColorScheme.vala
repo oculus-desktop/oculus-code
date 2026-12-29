@@ -46,7 +46,7 @@ namespace Scratch.Services.ColorScheme {
         return resolve (
             Scratch.settings.get_string ("style-scheme"),
             Scratch.settings.get_boolean ("follow-system-style"),
-            Gtk.Settings.get_default ().gtk_interface_color_scheme == DARK,
+            Gtk.Settings.get_default ().gtk_interface_color_scheme == Gtk.InterfaceColorScheme.DARK,
             Marble.DesktopTheme.get_default ().name
         );
     }
