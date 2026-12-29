@@ -100,7 +100,7 @@ public class Scratch.Widgets.DocumentView : Gtk.Box {
             )
         };
 
-        new_tab_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+        new_tab_button.add_css_class ("flat");
         new_tab_button.clicked.connect (() => {
             new_document ();
         });
@@ -109,7 +109,7 @@ public class Scratch.Widgets.DocumentView : Gtk.Box {
             icon_name = "document-open-recent-symbolic",
             tooltip_text = _("Closed Tabs")
         };
-        tab_history_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+        tab_history_button.add_css_class ("flat");
 
         tab_bar = new Adw.TabBar () {
             autohide = false,
@@ -159,8 +159,7 @@ public class Scratch.Widgets.DocumentView : Gtk.Box {
         update_inline_tab_colors ();
         Scratch.settings.changed["style-scheme"].connect (update_inline_tab_colors);
         Scratch.settings.changed["follow-system-style"].connect (update_inline_tab_colors);
-        var granite_settings = Granite.Settings.get_default ();
-        granite_settings.notify["prefers-color-scheme"].connect (update_inline_tab_colors);
+        Gtk.Settings.get_default ().notify["gtk-interface-color-scheme"].connect (update_inline_tab_colors);
         Marble.DesktopTheme.get_default ().notify["name"].connect (update_inline_tab_colors);
 
         notify["outline-visible"].connect (update_outline_visible);

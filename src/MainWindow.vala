@@ -284,9 +284,6 @@ public class Scratch.MainWindow : Gtk.ApplicationWindow {
         Scratch.settings.changed["prefer-dark-style"].connect (() => {
             update_style ();
         });
-        Granite.Settings.get_default ().notify["prefers-color-scheme"].connect (() => {
-            update_style ();
-        });
 
         clipboard = get_display ().get_clipboard ();
 
@@ -344,13 +341,13 @@ public class Scratch.MainWindow : Gtk.ApplicationWindow {
     }
 
     private void update_style () {
-        // Oculus (granite) apps follow the system style through gtk-application-prefer-dark-theme, not libadwaita
-        var gtk_settings = Gtk.Settings.get_default ();
+        // Following the system is Granite's default; a choice of the person's own goes to its style manager
+        var style_manager = Granite.StyleManager.get_default ();
         if (Scratch.settings.get_boolean ("follow-system-style")) {
-            gtk_settings.gtk_application_prefer_dark_theme =
-                Granite.Settings.get_default ().prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
+            style_manager.color_scheme = DEFAULT;
         } else {
-            gtk_settings.gtk_application_prefer_dark_theme = Scratch.settings.get_boolean ("prefer-dark-style");
+            style_manager.color_scheme = Scratch.settings.get_boolean ("prefer-dark-style")
+                ? Gtk.InterfaceColorScheme.DARK : Gtk.InterfaceColorScheme.LIGHT;
         }
     }
 
@@ -519,7 +516,7 @@ public class Scratch.MainWindow : Gtk.ApplicationWindow {
 
         // Stained Glass lets the window be see-through, so what is under the header bar is painted
         add_css_class ("glass");
-        vp.add_css_class (Granite.STYLE_CLASS_BACKGROUND);
+        vp.add_css_class ("background");
 
         var size_group = new Gtk.SizeGroup (Gtk.SizeGroupMode.VERTICAL);
         size_group.add_widget (sidebar.headerbar);

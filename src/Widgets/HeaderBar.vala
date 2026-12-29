@@ -406,7 +406,7 @@ public class Scratch.HeaderBar : Granite.Bin {
             if (css_provider == null) {
                 css_provider = new Gtk.CssProvider ();
                 preview_providers[color_button] = css_provider;
-                color_button.add_css_class (Granite.STYLE_CLASS_COLOR_BUTTON);
+                color_button.add_css_class ("color-button");
                 color_button.get_style_context ().add_provider (css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
             }
             css_provider.load_from_string (style_css);

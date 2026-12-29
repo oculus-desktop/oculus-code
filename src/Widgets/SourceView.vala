@@ -160,8 +160,7 @@ namespace Scratch.Widgets {
                 }
             });
 
-            var granite_settings = Granite.Settings.get_default ();
-            granite_settings.notify["prefers-color-scheme"].connect (restore_settings);
+            Gtk.Settings.get_default ().notify["gtk-interface-color-scheme"].connect (restore_settings);
             Marble.DesktopTheme.get_default ().notify["name"].connect (restore_settings);
 
 
