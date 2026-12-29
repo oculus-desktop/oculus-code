@@ -30,7 +30,7 @@ glib_dep = dependency('glib-2.0', version: '>=2.74.0')
 gio_unix_dep = dependency('gio-unix-2.0', version: '>=2.20')
 gee_dep = dependency('gee-0.8', version: '>=0.8.5')
 gtk_dep = dependency('gtk4', version: '>=4.10.0')
-granite_dep = dependency('granite-7', version: '>=7.7.0')
+granite_dep = dependency('granite-9', version: '>=9.0.0')
 adw_dep = dependency('libadwaita-1', version: '>=1.5')
 gtksourceview_dep = dependency('gtksourceview-5')
 peas_dep = dependency('libpeas-2')
@@ -40,7 +40,7 @@ pangofc_dep = dependency('pangoft2')
 posix_dep = meson.get_compiler('vala').find_library('posix')
 ghostty_dep = dependency('ghostty-gtk-1', version: '>=0.1.0')
 marble_dep = dependency('marble-core-1')
-marble_widgets_dep = dependency('marble-7', version: '>=27.0') # Marble.SourceList
+marble_widgets_dep = dependency('marble-9', version: '>=27.0') # Marble.SourceList
 json_dep = dependency('json-glib-1.0') # Marble's vapi names Json types
 
 code_resources = gnome.compile_resources(
