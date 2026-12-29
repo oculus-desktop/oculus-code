@@ -17,7 +17,7 @@ You'll need the following dependencies:
 * libgit2-glib-1.0-dev
 * libgtksourceview-5-dev
 * libspelling-1-dev
-* libgranite-7-dev >= 7.7.0
+* libgranite-9-dev >= 9.0.0
 * libgtk-4-dev >= 4.10
 * libadwaita-1-dev >= 1.5
 * libpeas-2-dev
